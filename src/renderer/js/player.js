@@ -393,7 +393,10 @@ export class Player {
 
   setPreamp(db) {
     this.preampDb = clamp(Number(db) || 0, -12, 12);
-    rampa(this.preamp.gain, dbALineal(this.preampDb), this.ctx.currentTime, 0.06);
+    // Con el EQ apagado el preamp no esta en el camino, igual que en
+    // _aplicarEq. Aplicandolo siempre, mover el mando cambiaba el volumen y
+    // al encender el EQ el nivel volvia a su sitio sin tocar nada.
+    rampa(this.preamp.gain, dbALineal(this.eqEnabled ? this.preampDb : 0), this.ctx.currentTime, 0.06);
     return this.preampDb;
   }
 

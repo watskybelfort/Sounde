@@ -143,9 +143,15 @@ class Collections {
     const lista = this.findPlaylist(id);
     if (!lista) return null;
     // Sin filtrar repetidos, arrastrar el mismo album dos veces deja la lista
-    // con todo duplicado y sin forma comoda de limpiarlo.
+    // con todo duplicado y sin forma comoda de limpiarlo. El Set se actualiza
+    // sobre la marcha porque el mismo id puede venir repetido en la tanda.
     const ya = new Set(lista.tracks);
-    const nuevos = asArray(trackIds).filter((t) => t && !ya.has(t));
+    const nuevos = [];
+    for (const t of asArray(trackIds)) {
+      if (!t || ya.has(t)) continue;
+      ya.add(t);
+      nuevos.push(t);
+    }
     lista.tracks.push(...nuevos);
     lista.updatedAt = Date.now();
     this.persist();

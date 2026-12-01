@@ -43,7 +43,12 @@ export function abrirMenu(items, { x, y }) {
   colocar(raiz, x, y);
 
   const fuera = (e) => {
-    if (!raiz.contains(e.target)) cerrarMenu();
+    if (raiz.contains(e.target)) return;
+    // Los submenus cuelgan del body, no de `raiz`. Sin mirarlos aqui, el
+    // pointerdown sobre una de sus opciones cerraba el menu entero antes de
+    // que llegara el clic, y "Anadir a una lista" no hacia nada.
+    for (const sub of submenus) if (sub.contains(e.target)) return;
+    cerrarMenu();
   };
   const tecla = (e) => {
     if (e.key === 'Escape') {

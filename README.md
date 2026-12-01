@@ -361,6 +361,12 @@ Cada pieza lleva su comprobación por código, y las que se ven se han mirado en
 capturas de la ventana real. No es decoración del historial: la mitad de los
 fallos de este repositorio los cazó una prueba y no una lectura.
 
+Hay una suite mínima con el runner que trae Node (`npm test`, sin dependencias
+ni Electron) sobre lo que se puede probar en frío: agrupación de álbumes,
+lectura y escritura de `.m3u`, colecciones (favoritos, historial, listas) y el
+almacén JSON con su BOM y su escritura atómica. Lo que necesita ventana se
+sigue comprobando a mano.
+
 Algunos ejemplos de lo que hizo falta medir en vez de suponer:
 
 - El fundido cruzado se verificó muestreando el RMS por el analizador, no
