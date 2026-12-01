@@ -83,12 +83,15 @@ class Library {
       onProgress({ phase: 'walk', done: 0, total: 0 });
 
       const encontrados = [];
+      /** Carpetas que no se pudieron leer enteras (disco fuera, sin permisos). */
+      const fallidas = [];
       for (const carpeta of folders) {
         if (this._cancel) break;
         protocols.allowRoot(carpeta);
-        await walk(carpeta, encontrados, () => this._cancel, (n) => {
+        const completa = await walk(carpeta, encontrados, () => this._cancel, (n) => {
           onProgress({ phase: 'walk', done: n, total: 0 });
         });
+        if (!completa) fallidas.push(path.resolve(carpeta));
       }
 
       if (this._cancel) return { ok: false, reason: 'cancelado' };
@@ -106,12 +109,18 @@ class Library {
 
       // Lo que ya no esta en disco sale de la biblioteca, o la lista se
       // llena de pistas fantasma que al pulsarlas dan error.
+      //
+      // Pero una carpeta que no se dejo leer NO esta vacia: un disco externo
+      // desconectado al arrancar, una unidad de red caida o una carpeta sin
+      // permisos devolverian cero archivos y se llevarian por delante toda su
+      // musica de la lista. De esas no se borra nada hasta poder mirarlas.
       let eliminados = 0;
       for (const id of [...this.tracks.keys()]) {
-        if (!vistos.has(id)) {
-          this.tracks.delete(id);
-          eliminados++;
-        }
+        if (vistos.has(id)) continue;
+        const track = this.tracks.get(id);
+        if (fallidas.some((raiz) => dentroDe(raiz, track.path))) continue;
+        this.tracks.delete(id);
+        eliminados++;
       }
 
       let hechos = 0;
@@ -291,24 +300,31 @@ const IGNORAR = new Set([
   'windows', 'appdata', '.cache',
 ]);
 
+/**
+ * Recorre `dir` y anade a `salida` los archivos de audio que encuentre.
+ *
+ * Devuelve `false` si no pudo leer la carpeta entera, que es la unica forma
+ * de distinguir "aqui no hay musica" de "aqui no he podido mirar".
+ */
 async function walk(dir, salida, cancelado, tick) {
-  if (cancelado()) return;
+  if (cancelado()) return false;
 
   let entradas;
   try {
     entradas = await fsp.readdir(dir, { withFileTypes: true });
   } catch {
-    return; // sin permiso o desconectada: se ignora en silencio
+    return false; // sin permiso, desconectada o desaparecida
   }
 
+  let completa = true;
   for (const entrada of entradas) {
-    if (cancelado()) return;
+    if (cancelado()) return false;
     const completo = path.join(dir, entrada.name);
 
     if (entrada.isDirectory()) {
       if (IGNORAR.has(entrada.name.toLowerCase())) continue;
       if (entrada.name.startsWith('.')) continue;
-      await walk(completo, salida, cancelado, tick);
+      if (!(await walk(completo, salida, cancelado, tick))) completa = false;
       continue;
     }
 
@@ -321,6 +337,7 @@ async function walk(dir, salida, cancelado, tick) {
       if (salida.length % 25 === 0) tick(salida.length);
     } catch { /* desaparecio entre readdir y stat */ }
   }
+  return completa;
 }
 
 // --- Utilidades -----------------------------------------------------------
@@ -328,6 +345,12 @@ async function walk(dir, salida, cancelado, tick) {
 /** Id estable: la ruta define la pista, asi sobrevive a reinicios. */
 function idDe(file) {
   return crypto.createHash('sha1').update(path.resolve(file).toLowerCase()).digest('hex').slice(0, 16);
+}
+
+/** `hijo` esta dentro de `padre` (y no solo se parece por prefijo). */
+function dentroDe(padre, hijo) {
+  const rel = path.relative(padre, path.resolve(hijo));
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 }
 
 function limpio(v) {
