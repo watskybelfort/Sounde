@@ -25,6 +25,11 @@ function serializar(pistas, destino) {
   const lineas = ['#EXTM3U'];
 
   for (const t of pistas) {
+    // Sin ruta, path.relative revienta con un TypeError del propio Node que no
+    // dice nada util. Mejor rechazarlo aqui con algo que se pueda entender.
+    if (!t || typeof t.path !== 'string' || !t.path.trim()) {
+      throw new Error('Hay una pista sin ruta de archivo en la lista.');
+    }
     const segundos = Math.round(t.duration || 0);
     lineas.push(`#EXTINF:${segundos},${t.artist} - ${t.title}`);
     lineas.push(rutaRelativa(dir, t.path));
@@ -61,7 +66,17 @@ async function leer(origen) {
     throw new Error('Falta la ruta de la lista que hay que leer.');
   }
 
-  const bytes = await fsp.readFile(origen);
+  let bytes;
+  try {
+    bytes = await fsp.readFile(origen);
+  } catch (err) {
+    // Los errores del sistema llegan en ingles y con el codigo delante
+    // ("ENOENT: no such file or directory, open ..."). En el dialogo de
+    // importar eso es lo unico que veria el usuario, asi que se traducen los
+    // casos reales: archivo borrado o movido, carpeta elegida por error y
+    // falta de permisos.
+    throw new Error(motivoDeLectura(err));
+  }
   const bruto = decodificar(bytes);
   const dir = path.dirname(origen);
   const salida = [];
@@ -119,5 +134,20 @@ function decodificar(bytes) {
 }
 
 const sinBom = (texto) => texto.replace(/^\uFEFF/, '');
+
+/**
+ * Traduce los fallos de lectura que de verdad se ven al importar.
+ *
+ * El resto conserva el mensaje original: ocultar informacion desconocida
+ * seria peor que mostrarla en ingles.
+ */
+function motivoDeLectura(err) {
+  const codigo = err?.code;
+  if (codigo === 'ENOENT') return 'El archivo de la lista ya no existe.';
+  if (codigo === 'EACCES' || codigo === 'EPERM') return 'No hay permiso para leer ese archivo.';
+  if (codigo === 'EISDIR') return 'Esa ruta es una carpeta, no un archivo de lista.';
+  if (codigo === 'ENOTDIR') return 'La ruta de la lista no es valida.';
+  return `No se pudo leer la lista: ${(err?.message || 'error desconocido').replace(/[.!?]+$/, '')}.`;
+}
 
 module.exports = { serializar, escribir, leer };

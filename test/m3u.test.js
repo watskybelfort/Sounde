@@ -111,3 +111,20 @@ test('una ruta vacia y una lista de pistas que no es un array se rechazan', asyn
   assert.throws(() => m3u.serializar(null, '/tmp/lista.m3u'), /no es valida/);
   assert.throws(() => m3u.serializar([], ''), /Falta la ruta/);
 });
+
+test('una lista que ya no existe y una carpeta se rechazan con un mensaje entendible', async (t) => {
+  const dir = await carpeta(t);
+
+  // Antes salia el mensaje crudo del sistema ("ENOENT: no such file or
+  // directory, open ...") en el dialogo de importar.
+  await assert.rejects(m3u.leer(path.join(dir, 'no-existe.m3u')), /ya no existe/);
+  // Elegir una carpeta en vez del archivo daba EISDIR sin traducir.
+  await assert.rejects(m3u.leer(dir), /es una carpeta/);
+});
+
+test('serializar rechaza una pista sin ruta en vez de fallar dentro de path.relative', () => {
+  assert.throws(
+    () => m3u.serializar([{ artist: 'Ana', title: 'Tema' }], '/tmp/lista.m3u'),
+    /sin ruta de archivo/,
+  );
+});

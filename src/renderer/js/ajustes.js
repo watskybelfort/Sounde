@@ -359,7 +359,9 @@ export function crearAjustes({ motor, ajustes, shell }) {
           el('button', {
             class: 'boton',
             texto: 'Volver a escanear',
-            onclick: () => window.sounde.library.scan(),
+            // Pasa por el mismo camino que el boton del lateral: si no hay
+            // carpetas, lo dice en vez de no hacer nada.
+            onclick: () => shell?.escanear?.(),
           }),
         ]),
       ]),

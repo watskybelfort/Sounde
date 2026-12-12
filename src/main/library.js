@@ -95,6 +95,13 @@ class Library {
    * coleccion mediana tarda minutos en estar lista.
    */
   async scan(folders, onProgress = () => {}) {
+    // settings.json esta pensado para editarlo a mano, asi que `folders` puede
+    // llegar como una cadena, un objeto o una lista con un numero dentro. Sin
+    // esta comprobacion el recorrido se hacia por caracteres o reventaba al
+    // resolver una raiz, y el sintoma era un escaneo que no hacia nada.
+    if (!Array.isArray(folders) || folders.some((f) => typeof f !== 'string' || !f.trim())) {
+      return { ok: false, reason: 'carpetas-invalidas' };
+    }
     if (this.scanning) return { ok: false, reason: 'ya-escaneando' };
     this.scanning = true;
     this._cancel = false;

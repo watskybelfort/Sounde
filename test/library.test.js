@@ -93,6 +93,19 @@ test('dropFolder sin carpeta no toca la biblioteca', () => {
   assert.equal(store.guardados, 0);
 });
 
+test('escanear con carpetas que no son una lista de rutas no toca nada', async () => {
+  const store = almacen({ tracks: [pista('a', path.join(os.tmpdir(), 'musica', 'a.mp3'))] });
+  const library = new Library(store);
+
+  // settings.json se edita a mano: una cadena donde iba una lista se
+  // recorria caracter a caracter y el escaneo acababa sin hacer nada.
+  assert.deepEqual(await library.scan('C:\\Musica'), { ok: false, reason: 'carpetas-invalidas' });
+  assert.deepEqual(await library.scan([42]), { ok: false, reason: 'carpetas-invalidas' });
+  assert.deepEqual(await library.scan(['  ']), { ok: false, reason: 'carpetas-invalidas' });
+  assert.equal(library.size(), 1);
+  assert.equal(store.guardados, 0);
+});
+
 test('escanear no borra las pistas que viven fuera de las carpetas vigiladas', async (t) => {
   const dir = await carpeta(t);
   const vigilada = path.join(dir, 'vigilada');

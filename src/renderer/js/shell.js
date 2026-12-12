@@ -750,10 +750,32 @@ export function initShell(motor, ajustes = {}, { favoritos, listas } = {}) {
     await refrescar();
   });
 
-  $('#btn-reescanear').addEventListener('click', async () => {
-    await window.sounde.library.scan();
+  $('#btn-reescanear').addEventListener('click', () => escanear());
+
+  /**
+   * Vuelve a escanear y explica por que no se pudo, si no se pudo.
+   *
+   * Sin esto, pulsar "volver a escanear" sin ninguna carpeta (o con el ajuste
+   * de carpetas roto) no hacia nada visible, que se lee como que la app
+   * ignora el boton.
+   */
+  async function escanear() {
+    const res = await window.sounde.library.scan();
     await refrescar();
-  });
+    if (res?.reason === 'sin-carpetas') {
+      await confirmar({
+        titulo: 'No hay carpetas que escanear',
+        texto: 'Todavia no has anadido ninguna. Usa "Anadir carpeta" para elegir donde esta tu musica.',
+        aceptar: 'Entendido',
+      });
+    } else if (res?.reason === 'carpetas-invalidas') {
+      await confirmar({
+        titulo: 'Las carpetas guardadas no se entienden',
+        texto: 'El ajuste de carpetas esta danado. Vuelve a anadirlas con "Anadir carpeta".',
+        aceptar: 'Entendido',
+      });
+    }
+  }
 
   // --- Buscador y acciones de cabecera --------------------------------------
 
@@ -1250,7 +1272,7 @@ export function initShell(motor, ajustes = {}, { favoritos, listas } = {}) {
   }
 
   return {
-    refrescar, ir, alternarLetra, onVista, lista, refrescarServicios,
+    refrescar, ir, escanear, alternarLetra, onVista, lista, refrescarServicios,
     // Las escondidas se deshacen desde Ajustes, que es el unico sitio donde
     // se pueden buscar cuando ya no estan en ninguna lista.
     cuantasEscondidas, mostrarPistasEscondidas,
