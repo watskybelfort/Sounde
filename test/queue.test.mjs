@@ -66,3 +66,27 @@ test('con un tema detras, el punto de fundido sigue avanzando la cola', async ()
   assert.equal(player.pausas, 0);
   assert.deepEqual(player.puestas, ['uno', 'dos']);
 });
+
+test('en la ultima pista, repetir todo vuelve a la primera con fundido', async () => {
+  const { player, queue, fines } = montar({ crossfade: 4 });
+  await queue.setContext([pista('uno'), pista('dos')], { startIndex: 1 });
+  queue.setRepeat('all');
+
+  player.emitir('fadepoint');
+  assert.equal(queue.current.id, 'uno');
+  assert.equal(player.pausas, 0);
+  assert.equal(fines.length, 0);
+  assert.deepEqual(player.puestas, ['dos', 'uno']);
+});
+
+test('con repetir una, el fundido repite la misma pista sin cerrar la cola', async () => {
+  const { player, queue, fines } = montar({ crossfade: 4 });
+  await queue.setContext([pista('unica')], { startIndex: 0 });
+  queue.setRepeat('one');
+
+  player.emitir('fadepoint');
+  assert.equal(queue.current.id, 'unica');
+  assert.equal(player.pausas, 0);
+  assert.equal(fines.length, 0);
+  assert.deepEqual(player.puestas, ['unica', 'unica']);
+});
