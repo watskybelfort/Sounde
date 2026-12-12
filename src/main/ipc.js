@@ -48,6 +48,13 @@ function registerIpc(ctx) {
    */
   const bibliotecaCambio = () => {
     servicios.olvidarIndice();
+    /*
+     * Las letras se cachean por id de pista, y el cache no distingue "no habia
+     * letra" de "no la he mirado". Volver a escanear es exactamente lo que
+     * hace el usuario despues de dejar un .lrc junto al archivo, asi que sin
+     * esto su letra nueva no aparecia hasta reiniciar la aplicacion.
+     */
+    letras.olvidar();
     emitir('library:changed', { total: library.size() });
   };
 
@@ -181,6 +188,10 @@ function registerIpc(ctx) {
     const restantes = settings.get('folders', []).filter((f) => f !== folder);
     settings.set('folders', restantes);
 
+    // Su musica se suelta aqui: el escaneo solo juzga las carpetas que quedan,
+    // asi que ya no puede ser el quien la saque de la biblioteca.
+    const quitadas = library.dropFolder(folder);
+
     // Se rehacen las raices autorizadas desde cero: quitar una carpeta tiene
     // que revocar el acceso, no solo sacarla de la lista.
     protocols.clearRoots();
@@ -188,7 +199,7 @@ function registerIpc(ctx) {
 
     const res = await library.scan(restantes, (p) => emitir('library:progress', p));
     bibliotecaCambio();
-    return { folders: restantes, ...res };
+    return { folders: restantes, quitadas, ...res };
   });
 
   ipcMain.handle('library:open-files', withWindow(async (win) => {

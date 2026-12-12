@@ -2,8 +2,11 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fsp = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
 
-const { parsearLrc } = require('../src/main/letras');
+const { parsearLrc, buscar, olvidar } = require('../src/main/letras');
 
 test('las etiquetas de cabecera y las marcas de palabra no ensucian el texto', () => {
   const letra = parsearLrc(
@@ -54,4 +57,32 @@ test('las lineas sueltas no se cuelan entre las que llevan tiempo', () => {
   const letra = parsearLrc('[00:10.00]Con tiempo\nsuelta sin tiempo');
 
   assert.deepEqual(letra.lineas, [{ t: 10, texto: 'Con tiempo' }]);
+});
+
+test('la letra se cachea por pista y olvidar() la vuelve a leer del disco', async () => {
+  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'sounde-letras-'));
+  try {
+    const audio = path.join(dir, 'tema.mp3');
+    const lrc = path.join(dir, 'tema.lrc');
+    await fsp.writeFile(audio, '');
+    await fsp.writeFile(lrc, '[00:01.00]Primera version', 'utf8');
+
+    // Id propio: el cache es del modulo y no debe chocar con otras pruebas.
+    const track = { id: 'prueba-cache-letras', path: audio };
+
+    const primera = await buscar(track);
+    assert.equal(primera.lineas[0].texto, 'Primera version');
+
+    // Cambiar el .lrc no se nota mientras siga en cache: ese es justo el
+    // motivo de que haya que olvidarla al volver a escanear.
+    await fsp.writeFile(lrc, '[00:01.00]Version corregida', 'utf8');
+    const cacheada = await buscar(track);
+    assert.equal(cacheada.lineas[0].texto, 'Primera version');
+
+    olvidar(track.id);
+    const releida = await buscar(track);
+    assert.equal(releida.lineas[0].texto, 'Version corregida');
+  } finally {
+    await fsp.rm(dir, { recursive: true, force: true });
+  }
 });

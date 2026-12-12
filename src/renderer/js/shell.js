@@ -62,6 +62,17 @@ export function initShell(motor, ajustes = {}, { favoritos, listas } = {}) {
   let filtro = '';
   let vista = { tipo: TITULOS[ajustes.view] ? ajustes.view : 'canciones' };
 
+  /*
+   * El orden que el usuario eligio en Canciones.
+   *
+   * Las demas vistas fuerzan el suyo (Recientes por orden de escucha, una
+   * lista por el que se arrastro) y comparten la misma instancia de lista, asi
+   * que pisan el de Canciones. Sin recordarlo aqui, volver a Canciones despues
+   * de abrir una lista o pasar por Recientes devolvia el orden del arranque y
+   * se perdia el que se habia elegido.
+   */
+  let ordenCanciones = { por: ajustes.sortBy ?? 'title', dir: ajustes.sortDir ?? 'asc' };
+
   // --- Listas ---------------------------------------------------------------
 
   const reproducirDesde = (track, _i, visibles) => queue.setContext(visibles, { startId: track.id });
@@ -81,12 +92,14 @@ export function initShell(motor, ajustes = {}, { favoritos, listas } = {}) {
     onOrden: ({ por, dir }) => {
       // El orden solo se guarda desde Canciones. En Recientes o Favoritos el
       // orden es de la vista, no del gusto del usuario para la biblioteca.
-      if (vista.tipo === 'canciones') window.sounde.settings.set({ sortBy: por, sortDir: dir });
+      if (vista.tipo !== 'canciones') return;
+      ordenCanciones = { por, dir };
+      window.sounde.settings.set({ sortBy: por, sortDir: dir });
     },
     onFiltrado: () => pintarResumen(),
     unClic: ajustes.clickToPlay !== false,
   });
-  lista.setOrden(ajustes.sortBy, ajustes.sortDir);
+  lista.setOrden(ordenCanciones.por, ordenCanciones.dir);
 
   // Dentro de un album no hay nada que ordenar ni columna de album que
   // enseñar: el orden es el del disco y el album es siempre el mismo.
@@ -1101,7 +1114,7 @@ export function initShell(motor, ajustes = {}, { favoritos, listas } = {}) {
     // En Recientes manda el orden de escucha; ordenarlo por titulo lo
     // convertiria en otra lista de canciones cualquiera.
     if (vista.tipo === 'recientes') lista.setOrden('ninguno', 'asc');
-    else if (lista.orden.por === 'ninguno') lista.setOrden(ajustes.sortBy ?? 'title', ajustes.sortDir ?? 'asc');
+    else if (lista.orden.por === 'ninguno') lista.setOrden(ordenCanciones.por, ordenCanciones.dir);
     lista.setPistas(fuenteDeLista());
     lista.setActual(player.track?.id ?? null, player.playing);
     // filter(Boolean) no es cosmetico: replaceChildren convierte un null en

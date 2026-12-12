@@ -67,6 +67,27 @@ class Library {
   }
 
   /**
+   * Olvida las pistas que esten dentro de `carpeta` y devuelve cuantas eran.
+   *
+   * Se llama al dejar de vigilar una carpeta. El escaneo ya no puede ser quien
+   * las quite —solo mira las carpetas que quedan—, y sin esto su musica se
+   * quedaria en la biblioteca para siempre, marcada como presente aunque ya
+   * nadie la vigile.
+   */
+  dropFolder(carpeta) {
+    if (typeof carpeta !== 'string' || !carpeta) return 0;
+    const raiz = path.resolve(carpeta);
+    let quitadas = 0;
+    for (const [id, track] of [...this.tracks]) {
+      if (!dentroDe(raiz, track.path)) continue;
+      this.tracks.delete(id);
+      quitadas++;
+    }
+    if (quitadas) this.persist();
+    return quitadas;
+  }
+
+  /**
    * Escaneo incremental.
    *
    * Solo se reparsean los archivos cuyo mtime o tamano cambiaron. Sin esto,
@@ -114,10 +135,17 @@ class Library {
       // desconectado al arrancar, una unidad de red caida o una carpeta sin
       // permisos devolverian cero archivos y se llevarian por delante toda su
       // musica de la lista. De esas no se borra nada hasta poder mirarlas.
+      //
+      // Y solo se juzga lo que se ha escaneado: una pista puede vivir fuera de
+      // las carpetas vigiladas y seguir siendo buena (la trajo una lista m3u
+      // importada o un "Abrir con..."). Sin este filtro, el primer escaneo
+      // posterior dejaba esas listas vacias sin avisar de nada.
+      const raices = folders.map((carpeta) => path.resolve(carpeta));
       let eliminados = 0;
       for (const id of [...this.tracks.keys()]) {
         if (vistos.has(id)) continue;
         const track = this.tracks.get(id);
+        if (!raices.some((raiz) => dentroDe(raiz, track.path))) continue;
         if (fallidas.some((raiz) => dentroDe(raiz, track.path))) continue;
         this.tracks.delete(id);
         eliminados++;

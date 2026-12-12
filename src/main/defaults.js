@@ -52,7 +52,7 @@ const DEFAULT_SETTINGS = {
   folders: [],
   sortBy: 'title',
   sortDir: 'asc',
-  view: 'songs',
+  view: 'canciones',
   sidebarCollapsed: false,
   queueOpen: false,
   // Un clic en la lista reproduce; apagado, hace falta el doble clic.
