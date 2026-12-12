@@ -91,6 +91,30 @@ test('mover una pista fuera de rango cae al extremo en vez de romper la lista', 
   assert.deepEqual(colecciones.findPlaylist(lista.id).tracks, ['b', 'c', 'a']);
 });
 
+test('un indice que no es un numero no borra ni mueve la primera pista', () => {
+  const colecciones = new Collections(almacen());
+  const lista = colecciones.createPlaylist('Mix', ['a', 'b', 'c']);
+
+  // splice(NaN, 1) y splice(NaN, 0, pieza) actuaban sobre la posicion 0.
+  assert.equal(colecciones.removeFromPlaylist(lista.id, undefined), null);
+  assert.deepEqual(colecciones.findPlaylist(lista.id).tracks, ['a', 'b', 'c']);
+
+  colecciones.movePlaylistTrack(lista.id, undefined, 2);
+  assert.deepEqual(colecciones.findPlaylist(lista.id).tracks, ['a', 'b', 'c']);
+
+  colecciones.movePlaylistTrack(lista.id, 1, undefined);
+  assert.deepEqual(colecciones.findPlaylist(lista.id).tracks, ['a', 'b', 'c']);
+});
+
+test('un limite de recientes que no es un numero usa el valor por defecto', () => {
+  const colecciones = new Collections(almacen());
+  colecciones.played('a', 1000);
+  colecciones.played('b', 2000);
+
+  assert.deepEqual(colecciones.recentIds('muchas'), ['b', 'a']);
+  assert.deepEqual(colecciones.recentIds(Number.NaN), ['b', 'a']);
+});
+
 test('una lista nueva de cero no inventa pistas repetidas', () => {
   const colecciones = new Collections(almacen());
   const lista = colecciones.createPlaylist('Mix', ['a', 'a', 'b']);

@@ -63,3 +63,51 @@ test('una ruta absoluta dentro de la lista se respeta tal cual', async (t) => {
 
   assert.deepEqual(await m3u.leer(destino), [absoluta]);
 });
+
+test('una lista guardada como UTF-16 (Bloc de notas) se lee bien', async (t) => {
+  const dir = await carpeta(t);
+  const destino = path.join(dir, 'lista.m3u');
+  const texto = '#EXTM3U\r\nsub/canci\u00f3n.mp3\r\n';
+  // FF FE es el BOM que pone el Bloc de notas al elegir "Unicode".
+  await fs.writeFile(
+    destino,
+    Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(texto, 'utf16le')]),
+  );
+
+  assert.deepEqual(await m3u.leer(destino), [path.resolve(dir, 'sub', 'canci\u00f3n.mp3')]);
+});
+
+test('una lista antigua de Windows con acentos no se corrompe', async (t) => {
+  const dir = await carpeta(t);
+  const destino = path.join(dir, 'lista.m3u');
+  // E9 es "é" en la pagina de codigos de Windows; leerlo como UTF-8 lo
+  // convertiria en U+FFFD y la ruta no existiria.
+  await fs.writeFile(destino, Buffer.from('#EXTM3U\r\ncaf\xe9.mp3\r\n', 'latin1'));
+
+  assert.deepEqual(await m3u.leer(destino), [path.resolve(dir, 'caf\u00e9.mp3')]);
+});
+
+test('una lista con finales de linea antiguos (solo \\r) se separa bien', async (t) => {
+  const dir = await carpeta(t);
+  const destino = path.join(dir, 'lista.m3u');
+  await fs.writeFile(destino, '#EXTM3U\rsub/a.mp3\rsub/b.mp3\r', 'utf8');
+
+  assert.deepEqual(await m3u.leer(destino), [
+    path.resolve(dir, 'sub', 'a.mp3'),
+    path.resolve(dir, 'sub', 'b.mp3'),
+  ]);
+});
+
+test('un archivo binario se rechaza con un mensaje claro en vez de dar una lista vacia', async (t) => {
+  const dir = await carpeta(t);
+  const destino = path.join(dir, 'lista.m3u');
+  await fs.writeFile(destino, Buffer.from([0x4d, 0x5a, 0x00, 0x00, 0x01, 0x02]));
+
+  await assert.rejects(m3u.leer(destino), /no parece una lista de texto/);
+});
+
+test('una ruta vacia y una lista de pistas que no es un array se rechazan', async () => {
+  await assert.rejects(m3u.leer(''), /Falta la ruta de la lista/);
+  assert.throws(() => m3u.serializar(null, '/tmp/lista.m3u'), /no es valida/);
+  assert.throws(() => m3u.serializar([], ''), /Falta la ruta/);
+});

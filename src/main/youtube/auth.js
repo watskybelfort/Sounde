@@ -146,6 +146,7 @@ function escuchar(estado) {
     let fallo = null;
     if (error) fallo = error === 'access_denied' ? 'Has cancelado la conexion.' : error;
     else if (recibido !== estado) fallo = 'El estado no coincide: la respuesta no es de esta peticion.';
+    else if (!code) fallo = 'Google no devolvio ningun codigo.';
 
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', Connection: 'close' });
     res.end(pagina(fallo), () => {

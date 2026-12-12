@@ -19,6 +19,16 @@ export function initAtajos(acciones, { alPulsar } = {}) {
   }
 
   document.addEventListener('keydown', (evento) => {
+    /*
+     * Si otro control ya se ha quedado con la tecla, esto no es un atajo
+     * global. La lista de canciones y las barras de posicion y volumen
+     * manejan las flechas y llaman a preventDefault: sin este corte, bajar
+     * por la lista con ArrowDown bajaba ademas el volumen en cada pulsacion,
+     * y sobre la barra de posicion la flecha saltaba dos veces (el 2 % de la
+     * barra y los 5 s del atajo).
+     */
+    if (evento.defaultPrevented) return;
+
     // Un dialogo o un menu abiertos se quedan con el teclado: dispararle un
     // atajo global a alguien que esta confirmando un borrado es peligroso.
     if (document.querySelector('.dialogo-capa, .menu')) return;

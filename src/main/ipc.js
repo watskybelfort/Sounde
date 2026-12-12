@@ -283,7 +283,7 @@ function registerIpc(ctx) {
       return await m3u.escribir(filePath, pistas);
     } catch (err) {
       console.error('[m3u] no pude exportar:', err.message);
-      return { error: err.message };
+      return { error: `No se pudo escribir la lista: ${motivoDeArchivo(err)}.` };
     }
   }));
 
@@ -293,15 +293,28 @@ function registerIpc(ctx) {
       properties: ['openFile', 'multiSelections'],
       filters: [{ name: 'Listas', extensions: ['m3u8', 'm3u'] }],
     });
-    if (canceled || !filePaths.length) return [];
+    if (canceled || !filePaths.length) return { creadas: [], errores: [] };
 
     const creadas = [];
+    const errores = [];
     for (const archivo of filePaths) {
       let rutas;
       try {
         rutas = await m3u.leer(archivo);
       } catch (err) {
         console.error('[m3u] no pude leer', archivo, '-', err.message);
+        errores.push({ archivo: path.basename(archivo), mensaje: err.message });
+        continue;
+      }
+
+      // Una lista sin rutas (solo cabecera o comentarios) no da una lista de
+      // reproduccion util. Crearla vacia hacia pensar que la importacion
+      // habia funcionado.
+      if (!rutas.length) {
+        errores.push({
+          archivo: path.basename(archivo),
+          mensaje: 'La lista no contiene ninguna ruta de audio.',
+        });
         continue;
       }
 
@@ -316,7 +329,7 @@ function registerIpc(ctx) {
 
     emitir('coll:playlists', { playlists: collections.playlists });
     bibliotecaCambio();
-    return creadas;
+    return { creadas, errores };
   }));
 
   // --- Servicios de catalogo (Spotify, YouTube) -----------------------------
@@ -414,7 +427,7 @@ function registerIpc(ctx) {
       return { ok: true, filePath, total };
     } catch (err) {
       console.error('[servicios] no pude exportar:', err.message);
-      return { ok: false, error: err.message };
+      return { ok: false, error: `No se pudo guardar el archivo: ${motivoDeArchivo(err)}.` };
     }
   }));
 
@@ -469,6 +482,23 @@ function registerIpc(ctx) {
 }
 
 const dosDigitos = (n) => String(n).padStart(2, '0');
+
+/**
+ * Los errores del sistema llegan en ingles y con el codigo delante
+ * ("EACCES: permission denied, open ..."). Los cuatro que de verdad se ven al
+ * guardar un archivo se traducen a algo que se pueda accionar; el resto
+ * conserva el mensaje original para no ocultar informacion.
+ */
+function motivoDeArchivo(err) {
+  const codigo = err?.code;
+  if (codigo === 'EACCES' || codigo === 'EPERM') return 'no hay permiso para escribir en esa carpeta';
+  if (codigo === 'ENOENT') return 'la carpeta de destino ya no existe';
+  if (codigo === 'ENOSPC') return 'no queda espacio en el disco';
+  if (codigo === 'EISDIR') return 'esa ruta es una carpeta, no un archivo';
+  // Se quita el punto final porque quien llama ya anade la puntuacion; sin
+  // esto, un mensaje propio acababa en "..".
+  return (err?.message || 'error desconocido').replace(/[.!?]+$/, '');
+}
 
 function duracion(segundos) {
   const t = Math.max(0, Math.round(Number(segundos) || 0));

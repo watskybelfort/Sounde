@@ -12,7 +12,7 @@
  */
 
 import { el, glifo, plural, formatoTiempo } from './dom.js';
-import { pedirTexto } from './dialogo.js';
+import { pedirTexto, confirmar } from './dialogo.js';
 import { abrirMenu } from './menu.js';
 
 const FILTROS = [
@@ -185,7 +185,7 @@ export function crearVistaCatalogo({ queue, resolver, listas }) {
   async function exportar(formato) {
     const faltan = datos.items.filter((i) => !i.local);
     if (!faltan.length) return;
-    await window.sounde.servicios.exportarFaltantes({
+    const res = await window.sounde.servicios.exportarFaltantes({
       lista: datos.name,
       formato,
       items: faltan.map((i) => ({
@@ -196,6 +196,15 @@ export function crearVistaCatalogo({ queue, resolver, listas }) {
         url: i.uri ?? '',
       })),
     });
+    // Si la carpeta elegida no deja escribir, antes el dialogo se cerraba y
+    // no aparecia ningun archivo, sin explicar por que.
+    if (res?.ok === false) {
+      await confirmar({
+        titulo: 'No se pudo guardar',
+        texto: res.error ?? 'No se pudo guardar el archivo.',
+        aceptar: 'Entendido',
+      });
+    }
   }
 
   function cuerpo() {

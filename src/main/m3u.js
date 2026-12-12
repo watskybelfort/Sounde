@@ -18,6 +18,9 @@ const path = require('node:path');
  * a otro equipo la deja apuntando a la nada.
  */
 function serializar(pistas, destino) {
+  if (!Array.isArray(pistas)) throw new Error('La lista de pistas no es valida.');
+  if (typeof destino !== 'string' || !destino.trim()) throw new Error('Falta la ruta donde guardar la lista.');
+
   const dir = path.dirname(destino);
   const lineas = ['#EXTM3U'];
 
@@ -54,13 +57,19 @@ async function escribir(destino, pistas) {
  * Se ignoran comentarios y URLs remotas: esto es un reproductor local.
  */
 async function leer(origen) {
-  const bruto = await fsp.readFile(origen, 'utf8');
+  if (typeof origen !== 'string' || !origen.trim()) {
+    throw new Error('Falta la ruta de la lista que hay que leer.');
+  }
+
+  const bytes = await fsp.readFile(origen);
+  const bruto = decodificar(bytes);
   const dir = path.dirname(origen);
   const salida = [];
 
-  // El BOM tambien aparece en los m3u8 guardados desde el Bloc de notas y
-  // pegado a la primera ruta la convierte en un archivo que no existe.
-  for (const linea of bruto.replace(/^﻿/, '').split(/\r?\n/)) {
+  // Se aceptan los tres finales de linea. Un archivo guardado en un Mac
+  // antiguo usa solo \r; dejarlo entero como una unica linea convierte la
+  // lista en una ruta imposible de encontrar.
+  for (const linea of bruto.split(/\r\n|\r|\n/)) {
     const texto = linea.trim();
     if (!texto || texto.startsWith('#')) continue;
     if (/^[a-z][a-z0-9+.-]*:\/\//i.test(texto)) continue;
@@ -69,5 +78,46 @@ async function leer(origen) {
 
   return salida;
 }
+
+/**
+ * Convierte los bytes del archivo en texto.
+ *
+ * Leerlos siempre como UTF-8 deja fuera dos archivos reales: los que el Bloc
+ * de notas guarda como UTF-16 al elegir "Unicode", que se convierten en rutas
+ * llenas de caracteres nulos, y los antiguos de la pagina de codigos de
+ * Windows, donde los acentos se vuelven U+FFFD. En los dos casos la
+ * importacion acababa con una lista vacia sin decir por que.
+ */
+function decodificar(bytes) {
+  // BOM de UTF-16: FF FE es little endian y FE FF big endian.
+  if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) {
+    return sinBom(bytes.subarray(2).toString('utf16le'));
+  }
+  if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff && bytes.length % 2 === 0) {
+    return sinBom(Buffer.from(bytes.subarray(2)).swap16().toString('utf16le'));
+  }
+
+  const utf8 = bytes.toString('utf8');
+  // U+FFFD es lo que deja un byte que no era UTF-8 valido. Se relee como
+  // latin1, que acierta los acentos del espanol y no empeora el resto; es la
+  // misma regla que usa el lector de letras .lrc.
+  if (utf8.includes('\uFFFD') && !utf8.includes('\0')) {
+    return sinBom(bytes.toString('latin1'));
+  }
+
+  // Un caracter nulo no aparece en una lista de texto. Si esta aqui, el
+  // archivo es binario o es UTF-16 sin BOM: mejor decirlo que importar una
+  // lista vacia y dejar al usuario adivinando.
+  if (utf8.includes('\0')) {
+    throw new Error(
+      'El archivo no parece una lista de texto. '
+      + 'Guardalo de nuevo como UTF-8 o UTF-16 desde el editor.',
+    );
+  }
+
+  return sinBom(utf8);
+}
+
+const sinBom = (texto) => texto.replace(/^\uFEFF/, '');
 
 module.exports = { serializar, escribir, leer };
