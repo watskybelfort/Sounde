@@ -47,7 +47,7 @@ export class Queue {
     player.on('fadepoint', () => {
       // El cruce empieza aqui: la cola avanza mientras la pista anterior aun
       // se esta apagando. El 'ended' de ese deck ya lo descarta el motor.
-      if (player.crossfade > 0) this._avanzarAuto();
+      if (player.crossfade > 0) this._avanzarAuto({ porFundido: true });
     });
 
     player.on('ended', () => this._avanzarAuto());
@@ -312,7 +312,7 @@ export class Queue {
     return this.player.playTrack(track, { crossfade });
   }
 
-  async _avanzarAuto() {
+  async _avanzarAuto({ porFundido = false } = {}) {
     if (!this.items.length) return false;
 
     if (this.repeat === 'one') {
@@ -322,7 +322,14 @@ export class Queue {
 
     if (this.index + 1 < this.items.length) this.index++;
     else if (this.repeat === 'all') this.index = 0;
-    else return this._terminar();
+    else {
+      // `porFundido` llega un fundido ANTES del final de la pista, que es
+      // cuando hay que entrar en la siguiente. Si no hay siguiente, parar
+      // aqui cortaba los ultimos segundos de la ultima cancion de la cola:
+      // se la deja terminar y el 'ended' de verdad cierra la cola.
+      if (porFundido) return false;
+      return this._terminar();
+    }
 
     this._emit('change', this.snapshot());
     return this._reproducirActual({ fundir: this.player.crossfade > 0 });

@@ -729,9 +729,14 @@ export function initShell(motor, ajustes = {}, { favoritos, listas } = {}) {
 
   // --- Buscador y acciones de cabecera --------------------------------------
 
+  // Las tres vistas pintan con la misma lista, asi que el filtro se le da a
+  // ella. Antes solo se hacia en Canciones y escribir en el buscador estando
+  // en Favoritos o en Recientes no filtraba nada.
+  const vistasConLista = ['canciones', 'favoritos', 'recientes'];
+
   buscador.addEventListener('input', () => {
     filtro = buscador.value;
-    if (vista.tipo === 'canciones') lista.setFiltro(filtro);
+    if (vistasConLista.includes(vista.tipo)) lista.setFiltro(filtro);
     else pintarCuerpo();
   });
 
@@ -739,7 +744,7 @@ export function initShell(motor, ajustes = {}, { favoritos, listas } = {}) {
     if (e.key !== 'Escape') return;
     buscador.value = '';
     filtro = '';
-    if (vista.tipo === 'canciones') lista.setFiltro('');
+    if (vistasConLista.includes(vista.tipo)) lista.setFiltro('');
     else pintarCuerpo();
     buscador.blur();
   });
