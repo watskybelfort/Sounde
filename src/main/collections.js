@@ -88,9 +88,12 @@ class Collections {
 
   /** Ids escuchados de mas reciente a mas antiguo, sin repetir. */
   recentIds(limite = 200) {
+    // Un limite que no es un numero no debe devolver una lista vacia por
+    // accidente: se usa el valor por defecto.
+    const maximo = Number.isInteger(limite) && limite >= 0 ? limite : 200;
     const vistos = new Set();
     const salida = [];
-    for (let i = this.history.length - 1; i >= 0 && salida.length < limite; i--) {
+    for (let i = this.history.length - 1; i >= 0 && salida.length < maximo; i--) {
       const { id } = this.history[i];
       if (vistos.has(id)) continue;
       vistos.add(id);
@@ -160,7 +163,10 @@ class Collections {
 
   removeFromPlaylist(id, indice) {
     const lista = this.findPlaylist(id);
-    if (!lista || indice < 0 || indice >= lista.tracks.length) return null;
+    // Sin comprobar que el indice es un entero, un NaN pasa los dos limites
+    // (`NaN < 0` y `NaN >= length` son falsos) y splice(NaN, 1) borra la
+    // PRIMERA pista en vez de rechazar la orden.
+    if (!lista || !Number.isInteger(indice) || indice < 0 || indice >= lista.tracks.length) return null;
     lista.tracks.splice(indice, 1);
     lista.updatedAt = Date.now();
     this.persist();
@@ -170,6 +176,9 @@ class Collections {
   movePlaylistTrack(id, desde, hasta) {
     const lista = this.findPlaylist(id);
     if (!lista) return null;
+    // Mismo caso que arriba: con NaN, splice(NaN, 0, pieza) inserta la pista
+    // al principio de la lista.
+    if (!Number.isInteger(desde) || !Number.isInteger(hasta)) return lista;
     if (desde < 0 || desde >= lista.tracks.length) return lista;
     const destino = Math.max(0, Math.min(hasta, lista.tracks.length - 1));
     const [pieza] = lista.tracks.splice(desde, 1);

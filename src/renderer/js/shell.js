@@ -256,7 +256,18 @@ export function initShell(motor, ajustes = {}, { favoritos, listas } = {}) {
       {
         texto: 'Exportar a m3u…',
         icono: 'exportar',
-        onClick: () => window.sounde.playlists.exportar(playlist.id),
+        onClick: async () => {
+          const res = await window.sounde.playlists.exportar(playlist.id);
+          // Antes, si la carpeta elegida no dejaba escribir, no pasaba nada
+          // visible: el dialogo se cerraba y la lista no aparecia.
+          if (res?.error) {
+            await confirmar({
+              titulo: 'No se pudo exportar',
+              texto: res.error,
+              aceptar: 'Entendido',
+            });
+          }
+        },
       },
       { separador: true },
       {
@@ -297,8 +308,20 @@ export function initShell(motor, ajustes = {}, { favoritos, listas } = {}) {
         texto: 'Importar un m3u…',
         icono: 'importar',
         onClick: async () => {
-          const creadas = await window.sounde.playlists.importar();
-          if (!creadas?.length) return;
+          const res = await window.sounde.playlists.importar();
+          // El proceso principal devuelve { creadas, errores }. Se acepta
+          // tambien el array antiguo para no romper si algo llama igual.
+          const creadas = res?.creadas ?? (Array.isArray(res) ? res : []);
+          const errores = res?.errores ?? [];
+
+          if (errores.length) {
+            await confirmar({
+              titulo: errores.length === 1 ? 'No se pudo importar una lista' : 'No se pudieron importar algunas listas',
+              texto: errores.map((e) => `"${e.archivo}": ${e.mensaje}`).join(' '),
+              aceptar: 'Entendido',
+            });
+          }
+          if (!creadas.length) return;
           // Decir cuantas se han quedado por el camino evita la sensacion de
           // que la importacion "ha ido mal" cuando faltan archivos.
           const perdidas = creadas.reduce((s, c) => s + (c.enElArchivo - c.encontradas), 0);
