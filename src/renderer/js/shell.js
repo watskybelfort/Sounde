@@ -227,22 +227,26 @@ export function initShell(motor, ajustes = {}, { favoritos, listas } = {}) {
     ], { x: evento.clientX, y: evento.clientY });
   }
 
+  function itemListaNueva(ids = []) {
+    return {
+      texto: 'Lista nueva…',
+      icono: 'anadir',
+      onClick: async () => {
+        const nombre = await pedirTexto({
+          titulo: 'Nueva lista',
+          etiqueta: 'Nombre de la lista',
+          valor: 'Lista nueva',
+          aceptar: 'Crear',
+        });
+        if (nombre) await listas?.crear(nombre, ids);
+      },
+    };
+  }
+
   function submenuListas(ids) {
     const propias = listas?.listas ?? [];
     return [
-      {
-        texto: 'Lista nueva…',
-        icono: 'anadir',
-        onClick: async () => {
-          const nombre = await pedirTexto({
-            titulo: 'Nueva lista',
-            etiqueta: 'Nombre de la lista',
-            valor: 'Lista nueva',
-            aceptar: 'Crear',
-          });
-          if (nombre) await listas?.crear(nombre, ids);
-        },
-      },
+      itemListaNueva(ids),
       propias.length ? { separador: true } : null,
       ...propias.map((p) => ({
         texto: p.name,
@@ -304,19 +308,7 @@ export function initShell(motor, ajustes = {}, { favoritos, listas } = {}) {
 
   $('#btn-nueva-lista').addEventListener('click', (evento) => {
     abrirMenu([
-      {
-        texto: 'Lista nueva…',
-        icono: 'anadir',
-        onClick: async () => {
-          const nombre = await pedirTexto({
-            titulo: 'Nueva lista',
-            etiqueta: 'Nombre de la lista',
-            valor: 'Lista nueva',
-            aceptar: 'Crear',
-          });
-          if (nombre) await listas?.crear(nombre, []);
-        },
-      },
+      itemListaNueva(),
       {
         texto: 'Importar un m3u…',
         icono: 'importar',
