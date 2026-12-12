@@ -29,6 +29,8 @@ Más abajo está [por qué no reproduce de esos servicios](#lo-que-no-hace-y-por
 
 **Letras.** Un `.lrc` al lado del archivo o las etiquetas del propio archivo.
 Si llevan tiempos, la línea que suena se resalta y pulsándola se salta ahí.
+Se respeta el `[offset:]` del archivo y las líneas con varios tiempos, que es
+como se escriben los estribillos que se repiten.
 
 **Windows.** Teclas multimedia por sesión de medios (la ficha con carátula que
 sale al pulsarlas es la de Sounde), botones sobre la miniatura de la barra de
@@ -189,9 +191,11 @@ no es un dato de menos, es lo que impide encontrar la canción.
 ### Lo que no sale de aquí
 
 Todas las peticiones a Spotify salen del **proceso principal**. La página
-tiene una CSP con `default-src 'none'` y sin `connect-src`; si las llamadas
-salieran del renderer habría que abrirle un agujero a `api.spotify.com`, y ese
-agujero vale para cualquier cosa que llegue a ejecutarse ahí dentro.
+tiene una CSP con `default-src 'none'` y un `connect-src` que solo admite
+`'self'` y los esquemas propios (`sounde-art:` y `sounde-file:`); si las
+llamadas salieran del renderer habría que abrirle un agujero a
+`api.spotify.com`, y ese agujero vale para cualquier cosa que llegue a
+ejecutarse ahí dentro.
 
 Por lo mismo, las carátulas de Spotify se descargan a la caché y se sirven por
 `sounde-art://` en vez de pintar la URL de `i.scdn.co`: así la CSP se queda
@@ -275,7 +279,9 @@ color del álbum anterior mientras la variable ya tiene el nuevo.
 
 Con el foco en un campo de texto, las teclas sueltas son del campo. Las que
 llevan `Ctrl` funcionan igual: `Ctrl+F` tiene que valer aunque ya estés en el
-buscador.
+buscador. Y si otro control ya se quedó con la tecla —las flechas dentro de la
+lista o sobre las barras de posición y volumen—, el atajo global no se dispara
+además.
 
 ---
 
@@ -288,10 +294,14 @@ src/main/         proceso principal
   protocols.js    los tres esquemas propios
   library.js      escaneo y metadatos
   collections.js  favoritos, historial y listas
+  m3u.js          leer y escribir listas
   letras.js       .lrc y etiquetas
+  store.js        ajustes en JSON, con escritura atomica
   taskbar.js      miniatura, progreso y distintivo
   bandeja.js      icono de la bandeja
+  notificaciones.js el aviso al cambiar de cancion
   iconos.js       los iconos, dibujados
+  defaults.js     valores por defecto, extensiones y presets del EQ
   ipc.js          todos los handlers
   preload.js      el unico puente con la pagina
 
@@ -311,7 +321,9 @@ src/renderer/     la pagina
   js/player.js    motor de audio (Web Audio)
   js/queue.js     cola, aleatorio y repeticion
   js/shell.js     navegacion y vistas
-  js/spotify.js   la vista del catalogo
+  js/catalogo.js  la vista de Spotify y YouTube
+  js/atajos.js    el teclado global
+  js/letra.js     la letra sincronizada
   ...
 ```
 
@@ -362,10 +374,12 @@ capturas de la ventana real. No es decoración del historial: la mitad de los
 fallos de este repositorio los cazó una prueba y no una lectura.
 
 Hay una suite mínima con el runner que trae Node (`npm test`, sin dependencias
-ni Electron) sobre lo que se puede probar en frío: agrupación de álbumes,
-lectura y escritura de `.m3u`, colecciones (favoritos, historial, listas) y el
-almacén JSON con su BOM y su escritura atómica. Lo que necesita ventana se
-sigue comprobando a mano.
+ni Electron) sobre lo que se puede probar en frío: agrupación de álbumes y
+artistas, la cola con un reproductor simulado (punto de fundido, repetición y
+fin de cola), los atajos globales, el temporizador de apagado, el lector de
+`.lrc` con su `[offset:]`, lectura y escritura de `.m3u`, colecciones
+(favoritos, historial, listas) y el almacén JSON con su BOM y su escritura
+atómica. Lo que necesita ventana se sigue comprobando a mano.
 
 Algunos ejemplos de lo que hizo falta medir en vez de suponer:
 
@@ -398,6 +412,10 @@ Algunos ejemplos de lo que hizo falta medir en vez de suponer:
   propósito el índice sin invalidar y comprobando que en ese caso da el
   resultado viejo. Documentar el fallo es lo que justifica el gancho que lo
   evita.
+- El aviso de fundido se verificó con un reproductor simulado: en la última
+  pista llegaba antes del final y la cola pausaba la canción, así que ahora
+  ese aviso solo avanza la cola si hay otra detrás, y el cierre lo decide el
+  final de verdad. Con una pista detrás, el mismo aviso tiene que avanzar.
 
 ---
 
