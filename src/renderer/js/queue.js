@@ -10,6 +10,7 @@
  * 'fadepoint', 'ended') y le va diciendo que pista toca.
  */
 
+import { clamp } from './dom.js';
 import { crearEmisor } from './emitter.js';
 
 /** Antes de este punto, "anterior" reinicia la pista en vez de retroceder. */
@@ -370,6 +371,3 @@ function normalizar(tracks) {
   return lista.filter((t) => t?.url);
 }
 
-function clamp(v, min, max) {
-  return v < min ? min : v > max ? max : v;
-}

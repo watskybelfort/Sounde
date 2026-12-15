@@ -24,6 +24,7 @@
  * aplastar las barras hasta dejarlas planas.
  */
 
+import { clamp } from './dom.js';
 import { crearEmisor } from './emitter.js';
 
 /** Bandas por defecto, ~1 octava cada una. El proceso principal manda. */
@@ -609,10 +610,6 @@ function dbALineal(db) {
  */
 function curvaVolumen(v) {
   return v * v;
-}
-
-function clamp(v, min, max) {
-  return v < min ? min : v > max ? max : v;
 }
 
 const ERRORES = {
