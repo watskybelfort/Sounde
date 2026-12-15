@@ -7,7 +7,7 @@
  * eventos solo sirven para corregir despues de un salto o una pausa.
  */
 
-import { $, glifo, pintarGlifo, formatoTiempo } from './dom.js';
+import { $, pintarGlifo, formatoTiempo } from './dom.js';
 import { crearBarra } from './barra.js';
 
 export function initTransporte(motor, { favoritos } = {}) {

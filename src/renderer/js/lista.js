@@ -403,19 +403,15 @@ function comparar(a, b, por) {
   if (por === 'duration') return (a.duration || 0) - (b.duration || 0);
 
   if (por === 'pista') {
-    const disco = (a.discNo || 0) - (b.discNo || 0);
-    if (disco) return disco;
-    const pista = (a.trackNo || 0) - (b.trackNo || 0);
-    if (pista) return pista;
+    const orden = porDiscoYPista(a, b);
+    if (orden) return orden;
   }
 
   if (por === 'album') {
     const alb = texto(a.album).localeCompare(texto(b.album), 'es');
     if (alb) return alb;
-    const disco = (a.discNo || 0) - (b.discNo || 0);
-    if (disco) return disco;
-    const pista = (a.trackNo || 0) - (b.trackNo || 0);
-    if (pista) return pista;
+    const orden = porDiscoYPista(a, b);
+    if (orden) return orden;
   }
 
   if (por === 'artist') {
@@ -428,4 +424,11 @@ function comparar(a, b, por) {
 
 function texto(v) {
   return String(v ?? '');
+}
+
+/** Disco primero y, dentro de el, numero de pista. 0 si empatan. */
+function porDiscoYPista(a, b) {
+  const disco = (a.discNo || 0) - (b.discNo || 0);
+  if (disco) return disco;
+  return (a.trackNo || 0) - (b.trackNo || 0);
 }

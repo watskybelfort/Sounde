@@ -6,7 +6,7 @@
  * como una patada. Estos usan el mismo vidrio flotante que los menus.
  */
 
-import { el, glifo } from './dom.js';
+import { el } from './dom.js';
 
 export function pedirTexto({ titulo, etiqueta, valor = '', aceptar = 'Guardar', maxLength = 80 } = {}) {
   return new Promise((resolver) => {

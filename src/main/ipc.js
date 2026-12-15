@@ -37,6 +37,18 @@ function registerIpc(ctx) {
   };
 
   /**
+   * Las carpetas guardadas, siempre como lista.
+   *
+   * settings.json esta pensado para editarlo a mano, asi que puede traer una
+   * cadena donde iba una lista. Sin esto, anadir una carpeta repartia ese
+   * texto en caracteres y los guardaba como si fueran carpetas.
+   */
+  const carpetas = () => {
+    const guardadas = settings.get('folders', []);
+    return Array.isArray(guardadas) ? guardadas : [];
+  };
+
+  /**
    * La biblioteca ha cambiado.
    *
    * Va junto al aviso a proposito: el indice de emparejado de Spotify se
@@ -48,6 +60,13 @@ function registerIpc(ctx) {
    */
   const bibliotecaCambio = () => {
     servicios.olvidarIndice();
+    /*
+     * Las letras se cachean por id de pista, y el cache no distingue "no habia
+     * letra" de "no la he mirado". Volver a escanear es exactamente lo que
+     * hace el usuario despues de dejar un .lrc junto al archivo, asi que sin
+     * esto su letra nueva no aparecia hasta reiniciar la aplicacion.
+     */
+    letras.olvidar();
     emitir('library:changed', { total: library.size() });
   };
 
@@ -145,12 +164,15 @@ function registerIpc(ctx) {
   // --- Biblioteca ---------------------------------------------------------
   ipcMain.handle('library:all', () => library.all().map(paraCliente));
 
-  ipcMain.handle('library:folders', () => settings.get('folders', []));
+  ipcMain.handle('library:folders', () => carpetas());
 
   ipcMain.handle('library:scan', async () => {
-    const folders = settings.get('folders', []);
-    if (!folders.length) return { ok: false, reason: 'sin-carpetas' };
-    const res = await library.scan(folders, (p) => emitir('library:progress', p));
+    // Se distingue "no hay ninguna carpeta" de "el ajuste esta roto": el
+    // primer caso se arregla anadiendo una, y el segundo no.
+    const guardadas = settings.get('folders', []);
+    if (!Array.isArray(guardadas)) return { ok: false, reason: 'carpetas-invalidas' };
+    if (!guardadas.length) return { ok: false, reason: 'sin-carpetas' };
+    const res = await library.scan(guardadas, (p) => emitir('library:progress', p));
     bibliotecaCambio();
     return res;
   });
@@ -167,7 +189,7 @@ function registerIpc(ctx) {
     });
     if (canceled || !filePaths.length) return null;
 
-    const actuales = settings.get('folders', []);
+    const actuales = carpetas();
     const fusion = [...new Set([...actuales, ...filePaths])];
     settings.set('folders', fusion);
     for (const f of fusion) protocols.allowRoot(f);
@@ -178,8 +200,12 @@ function registerIpc(ctx) {
   }));
 
   ipcMain.handle('library:remove-folder', async (_e, folder) => {
-    const restantes = settings.get('folders', []).filter((f) => f !== folder);
+    const restantes = carpetas().filter((f) => f !== folder);
     settings.set('folders', restantes);
+
+    // Su musica se suelta aqui: el escaneo solo juzga las carpetas que quedan,
+    // asi que ya no puede ser el quien la saque de la biblioteca.
+    const quitadas = library.dropFolder(folder);
 
     // Se rehacen las raices autorizadas desde cero: quitar una carpeta tiene
     // que revocar el acceso, no solo sacarla de la lista.
@@ -188,7 +214,7 @@ function registerIpc(ctx) {
 
     const res = await library.scan(restantes, (p) => emitir('library:progress', p));
     bibliotecaCambio();
-    return { folders: restantes, ...res };
+    return { folders: restantes, quitadas, ...res };
   });
 
   ipcMain.handle('library:open-files', withWindow(async (win) => {

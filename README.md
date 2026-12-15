@@ -18,8 +18,10 @@ graves acaben recortando en la tarjeta.
 
 **Biblioteca.** Escaneo incremental de tus carpetas: solo se reparsea lo que
 cambió de fecha o de tamaño, así que sobre una biblioteca ya vista el arranque
-cuesta milisegundos. Canciones, álbumes, artistas, favoritos, recientes y
-listas de reproducción, con importación y exportación en `.m3u`.
+cuesta milisegundos. Quitar una carpeta suelta su música al momento, y un
+reescaneo no borra lo que llegó por una lista importada o por «Abrir con…».
+Canciones, álbumes, artistas, favoritos, recientes y listas de reproducción,
+con importación y exportación en `.m3u`.
 
 **Spotify y YouTube.** Conectas la cuenta y tus listas aparecen junto a la
 música local, con una cuenta al lado de cada una: cuántas de esas canciones ya
@@ -30,7 +32,9 @@ Más abajo está [por qué no reproduce de esos servicios](#lo-que-no-hace-y-por
 **Letras.** Un `.lrc` al lado del archivo o las etiquetas del propio archivo.
 Si llevan tiempos, la línea que suena se resalta y pulsándola se salta ahí.
 Se respeta el `[offset:]` del archivo y las líneas con varios tiempos, que es
-como se escriben los estribillos que se repiten.
+como se escriben los estribillos que se repiten. Si dejas un `.lrc` nuevo o
+corriges el que había, basta con volver a escanear: la letra se relee sin
+reiniciar la aplicación.
 
 **Windows.** Teclas multimedia por sesión de medios (la ficha con carátula que
 sale al pulsarlas es la de Sounde), botones sobre la miniatura de la barra de
@@ -292,7 +296,7 @@ src/main/         proceso principal
   main.js         arranque, instancia unica, "Abrir con"
   window.js       la ventana acrilica y el mini-player
   protocols.js    los tres esquemas propios
-  library.js      escaneo y metadatos
+  library.js      escaneo, metadatos y altas/bajas
   collections.js  favoritos, historial y listas
   m3u.js          leer y escribir listas
   letras.js       .lrc y etiquetas
@@ -325,6 +329,7 @@ src/renderer/     la pagina
   js/atajos.js    el teclado global
   js/letra.js     la letra sincronizada
   ...
+test/             pruebas con el runner de Node
 ```
 
 ### Tres esquemas propios
@@ -377,7 +382,8 @@ Hay una suite mínima con el runner que trae Node (`npm test`, sin dependencias
 ni Electron) sobre lo que se puede probar en frío: agrupación de álbumes y
 artistas, la cola con un reproductor simulado (punto de fundido, repetición y
 fin de cola), los atajos globales, el temporizador de apagado, el lector de
-`.lrc` con su `[offset:]`, lectura y escritura de `.m3u`, colecciones
+`.lrc` con su `[offset:]` y su caché por pista, la biblioteca (soltar una
+carpeta y el filtro del reescaneo), lectura y escritura de `.m3u`, colecciones
 (favoritos, historial, listas) y el almacén JSON con su BOM y su escritura
 atómica. Lo que necesita ventana se sigue comprobando a mano.
 
@@ -416,6 +422,13 @@ Algunos ejemplos de lo que hizo falta medir en vez de suponer:
   pista llegaba antes del final y la cola pausaba la canción, así que ahora
   ese aviso solo avanza la cola si hay otra detrás, y el cierre lo decide el
   final de verdad. Con una pista detrás, el mismo aviso tiene que avanzar.
+- Que quitar una carpeta suelte solo su música —y no la de una carpeta que
+  empieza igual— se verificó con carpetas temporales de verdad; el mismo
+  montaje comprueba que un reescaneo no borra la pista que vino de fuera.
+- Que un `.lrc` corregido no se quede en la caché se verificó cambiando el
+  archivo con la letra ya leída: sin `olvidar()` sigue la versión vieja, y
+  tras olvidarla aparece la nueva. Es el gancho que invalida la caché en cada
+  reescaneo.
 
 ---
 

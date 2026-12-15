@@ -62,6 +62,17 @@ export function initShell(motor, ajustes = {}, { favoritos, listas } = {}) {
   let filtro = '';
   let vista = { tipo: TITULOS[ajustes.view] ? ajustes.view : 'canciones' };
 
+  /*
+   * El orden que el usuario eligio en Canciones.
+   *
+   * Las demas vistas fuerzan el suyo (Recientes por orden de escucha, una
+   * lista por el que se arrastro) y comparten la misma instancia de lista, asi
+   * que pisan el de Canciones. Sin recordarlo aqui, volver a Canciones despues
+   * de abrir una lista o pasar por Recientes devolvia el orden del arranque y
+   * se perdia el que se habia elegido.
+   */
+  let ordenCanciones = { por: ajustes.sortBy ?? 'title', dir: ajustes.sortDir ?? 'asc' };
+
   // --- Listas ---------------------------------------------------------------
 
   const reproducirDesde = (track, _i, visibles) => queue.setContext(visibles, { startId: track.id });
@@ -81,12 +92,14 @@ export function initShell(motor, ajustes = {}, { favoritos, listas } = {}) {
     onOrden: ({ por, dir }) => {
       // El orden solo se guarda desde Canciones. En Recientes o Favoritos el
       // orden es de la vista, no del gusto del usuario para la biblioteca.
-      if (vista.tipo === 'canciones') window.sounde.settings.set({ sortBy: por, sortDir: dir });
+      if (vista.tipo !== 'canciones') return;
+      ordenCanciones = { por, dir };
+      window.sounde.settings.set({ sortBy: por, sortDir: dir });
     },
     onFiltrado: () => pintarResumen(),
     unClic: ajustes.clickToPlay !== false,
   });
-  lista.setOrden(ajustes.sortBy, ajustes.sortDir);
+  lista.setOrden(ordenCanciones.por, ordenCanciones.dir);
 
   // Dentro de un album no hay nada que ordenar ni columna de album que
   // enseñar: el orden es el del disco y el album es siempre el mismo.
@@ -214,22 +227,26 @@ export function initShell(motor, ajustes = {}, { favoritos, listas } = {}) {
     ], { x: evento.clientX, y: evento.clientY });
   }
 
+  function itemListaNueva(ids = []) {
+    return {
+      texto: 'Lista nueva…',
+      icono: 'anadir',
+      onClick: async () => {
+        const nombre = await pedirTexto({
+          titulo: 'Nueva lista',
+          etiqueta: 'Nombre de la lista',
+          valor: 'Lista nueva',
+          aceptar: 'Crear',
+        });
+        if (nombre) await listas?.crear(nombre, ids);
+      },
+    };
+  }
+
   function submenuListas(ids) {
     const propias = listas?.listas ?? [];
     return [
-      {
-        texto: 'Lista nueva…',
-        icono: 'anadir',
-        onClick: async () => {
-          const nombre = await pedirTexto({
-            titulo: 'Nueva lista',
-            etiqueta: 'Nombre de la lista',
-            valor: 'Lista nueva',
-            aceptar: 'Crear',
-          });
-          if (nombre) await listas?.crear(nombre, ids);
-        },
-      },
+      itemListaNueva(ids),
       propias.length ? { separador: true } : null,
       ...propias.map((p) => ({
         texto: p.name,
@@ -291,19 +308,7 @@ export function initShell(motor, ajustes = {}, { favoritos, listas } = {}) {
 
   $('#btn-nueva-lista').addEventListener('click', (evento) => {
     abrirMenu([
-      {
-        texto: 'Lista nueva…',
-        icono: 'anadir',
-        onClick: async () => {
-          const nombre = await pedirTexto({
-            titulo: 'Nueva lista',
-            etiqueta: 'Nombre de la lista',
-            valor: 'Lista nueva',
-            aceptar: 'Crear',
-          });
-          if (nombre) await listas?.crear(nombre, []);
-        },
-      },
+      itemListaNueva(),
       {
         texto: 'Importar un m3u…',
         icono: 'importar',
@@ -745,10 +750,32 @@ export function initShell(motor, ajustes = {}, { favoritos, listas } = {}) {
     await refrescar();
   });
 
-  $('#btn-reescanear').addEventListener('click', async () => {
-    await window.sounde.library.scan();
+  $('#btn-reescanear').addEventListener('click', () => escanear());
+
+  /**
+   * Vuelve a escanear y explica por que no se pudo, si no se pudo.
+   *
+   * Sin esto, pulsar "volver a escanear" sin ninguna carpeta (o con el ajuste
+   * de carpetas roto) no hacia nada visible, que se lee como que la app
+   * ignora el boton.
+   */
+  async function escanear() {
+    const res = await window.sounde.library.scan();
     await refrescar();
-  });
+    if (res?.reason === 'sin-carpetas') {
+      await confirmar({
+        titulo: 'No hay carpetas que escanear',
+        texto: 'Todavia no has anadido ninguna. Usa "Anadir carpeta" para elegir donde esta tu musica.',
+        aceptar: 'Entendido',
+      });
+    } else if (res?.reason === 'carpetas-invalidas') {
+      await confirmar({
+        titulo: 'Las carpetas guardadas no se entienden',
+        texto: 'El ajuste de carpetas esta danado. Vuelve a anadirlas con "Anadir carpeta".',
+        aceptar: 'Entendido',
+      });
+    }
+  }
 
   // --- Buscador y acciones de cabecera --------------------------------------
 
@@ -1101,7 +1128,7 @@ export function initShell(motor, ajustes = {}, { favoritos, listas } = {}) {
     // En Recientes manda el orden de escucha; ordenarlo por titulo lo
     // convertiria en otra lista de canciones cualquiera.
     if (vista.tipo === 'recientes') lista.setOrden('ninguno', 'asc');
-    else if (lista.orden.por === 'ninguno') lista.setOrden(ajustes.sortBy ?? 'title', ajustes.sortDir ?? 'asc');
+    else if (lista.orden.por === 'ninguno') lista.setOrden(ordenCanciones.por, ordenCanciones.dir);
     lista.setPistas(fuenteDeLista());
     lista.setActual(player.track?.id ?? null, player.playing);
     // filter(Boolean) no es cosmetico: replaceChildren convierte un null en
@@ -1245,7 +1272,7 @@ export function initShell(motor, ajustes = {}, { favoritos, listas } = {}) {
   }
 
   return {
-    refrescar, ir, alternarLetra, onVista, lista, refrescarServicios,
+    refrescar, ir, escanear, alternarLetra, onVista, lista, refrescarServicios,
     // Las escondidas se deshacen desde Ajustes, que es el unico sitio donde
     // se pueden buscar cuando ya no estan en ninguna lista.
     cuantasEscondidas, mostrarPistasEscondidas,

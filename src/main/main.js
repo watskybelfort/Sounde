@@ -74,7 +74,7 @@ function main() {
 
     // Sin volver a autorizar las carpetas guardadas, tras reiniciar la app
     // toda la biblioteca da 403 al intentar sonar.
-    for (const carpeta of settings.get('folders', [])) protocols.allowRoot(carpeta);
+    for (const carpeta of carpetasVigiladas()) protocols.allowRoot(carpeta);
     for (const track of library.all()) protocols.allowFile(track.path);
 
     // Almacen aparte del de la biblioteca: esta es la unica informacion que
@@ -255,6 +255,21 @@ async function expandirListas(archivos) {
 }
 
 /**
+ * Las carpetas vigiladas, siempre como lista de textos.
+ *
+ * settings.json esta pensado para editarlo a mano, asi que `folders` puede
+ * acabar siendo un numero o una cadena donde iba una lista. Recorrer eso al
+ * arrancar lanzaba un TypeError dentro de `whenReady` y la app se quedaba sin
+ * ventana, sin decir por que.
+ */
+function carpetasVigiladas() {
+  const guardadas = settings?.get('folders', []);
+  return Array.isArray(guardadas)
+    ? guardadas.filter((f) => typeof f === 'string' && f.trim())
+    : [];
+}
+
+/**
  * Escaneo al arrancar.
  *
  * Es incremental, asi que sobre una biblioteca ya vista cuesta milisegundos.
@@ -263,7 +278,7 @@ async function expandirListas(archivos) {
  * no se le va a ocurrir a nadie.
  */
 async function escaneoInicial() {
-  const folders = settings.get('folders', []);
+  const folders = carpetasVigiladas();
   if (!folders.length || !library) return;
 
   const enviar = (canal, datos) => {
