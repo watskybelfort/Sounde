@@ -76,6 +76,27 @@ test('con "al terminar la pista" apaga cuando entra la siguiente, con fundido', 
   assert.equal(temporizador.modo, 'off');
 });
 
+test('con "al terminar la pista", si la cola acaba sin siguiente, el temporizador se apaga', () => {
+  const { player, queue } = motor();
+  const temporizador = crearTemporizador({ player, queue });
+  const avisos = [];
+  temporizador.on('cambio', (datos) => avisos.push(datos));
+
+  temporizador.alTerminarLaPista();
+  queue.emitir('end', { reason: 'fin-de-cola' });
+
+  // No hay otra pista que vaya a sonar: la cola ya se ha cerrado y el
+  // temporizador no debe quedarse puesto esperando una que no va a llegar.
+  assert.equal(temporizador.modo, 'off');
+  assert.equal(temporizador.activo, false);
+  assert.equal(avisos.at(-1).activo, false);
+  assert.deepEqual(player.apagados, []);
+
+  // Y ya no reacciona a una pista posterior.
+  queue.emitir('track', {});
+  assert.deepEqual(player.apagados, []);
+});
+
 test('por minutos apaga al vencer y va avisando de lo que queda', async (t) => {
   const { player, queue } = motor();
   const temporizador = crearTemporizador({ player, queue });

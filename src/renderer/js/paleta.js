@@ -32,6 +32,7 @@ export function crearPaleta({ ajustes = {} } = {}) {
   let adaptativo = ajustes.adaptiveColor !== false;
   let actual = ajustes.accentFallback ? hexAHsl(ajustes.accentFallback) : { ...ACENTO_POR_DEFECTO };
   let animacion = 0;
+  let turno = 0;
 
   escribir(actual);
 
@@ -87,6 +88,7 @@ export function crearPaleta({ ajustes = {} } = {}) {
 
   async function aplicar(track) {
     if (!adaptativo) return;
+    const mio = ++turno;
 
     const url = track?.artUrl;
     if (!url) {
@@ -103,7 +105,7 @@ export function crearPaleta({ ajustes = {} } = {}) {
       const color = await extraer(url);
       cache.set(url, color);
       // Puede haber cambiado de cancion mientras se decodificaba la imagen.
-      if (adaptativo) animarA(color);
+      if (adaptativo && mio === turno) animarA(color);
     } catch (err) {
       console.warn('[paleta] no pude leer la caratula:', err.message);
     }
