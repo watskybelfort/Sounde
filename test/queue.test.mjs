@@ -90,3 +90,21 @@ test('con repetir una, el fundido repite la misma pista sin cerrar la cola', asy
   assert.equal(fines.length, 0);
   assert.deepEqual(player.puestas, ['unica', 'unica']);
 });
+
+test('un indice invalido no borra ni mueve la primera pista ni cambia la que suena', async () => {
+  const { player, queue } = montar();
+  await queue.setContext([pista('uno'), pista('dos'), pista('tres')], { startIndex: 1 });
+
+  // splice(NaN, 1) y splice(NaN, 0, pieza) actuaban sobre la posicion 0.
+  assert.equal(queue.removeAt(Number.NaN), false);
+  assert.equal(queue.removeAt(undefined), false);
+  assert.deepEqual(queue.items.map((t) => t.id), ['uno', 'dos', 'tres']);
+
+  assert.equal(queue.move(Number.NaN, 0), false);
+  assert.equal(queue.move(0, undefined), false);
+  assert.deepEqual(queue.items.map((t) => t.id), ['uno', 'dos', 'tres']);
+
+  assert.equal(await queue.playAt(Number.NaN), false);
+  assert.equal(queue.current.id, 'dos');
+  assert.deepEqual(player.puestas, ['dos']);
+});
