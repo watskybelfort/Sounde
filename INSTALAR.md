@@ -21,9 +21,10 @@ suelta en `dist/win-unpacked/Sounde.exe`.
 Doble clic en `dist/Sounde-1.1.5-x64.exe`. Deja elegir carpeta y crea accesos
 directos en el escritorio y en el menú de inicio.
 
-El instalador ya declara los trece tipos de archivo que Sounde sabe abrir
-(mp3, flac, m4a, aac, wav, ogg, oga, opus, m4b, mka, weba, m3u, m3u8), así que
-a partir de aquí aparece en el menú **Abrir con** del Explorador.
+El instalador ya declara trece asociaciones de archivo (mp3, flac, m4a, aac,
+wav, ogg, oga, opus, m4b, mka, weba, m3u, m3u8), así que a partir de aquí
+aparece en el menú **Abrir con** del Explorador. La biblioteca además reconoce
+`.webm` y `.mp4` cuando aparecen en una carpeta vigilada.
 
 ## 3. Registrarlo en "Aplicaciones predeterminadas"
 

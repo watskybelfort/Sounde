@@ -251,8 +251,14 @@ difuminar.
 ### El color adaptativo
 
 El tinte y el acento salen de la carátula: se cuenta un histograma de la
-imagen, se descarta lo gris y lo casi negro, y el tono dominante cruza al
-siguiente por el camino corto de la rueda de color.
+imagen, se descarta lo casi negro y lo casi blanco, y el tono dominante cruza
+al siguiente por el camino corto de la rueda de color.
+
+El botón «Fijar el color» de la barra de transporte guarda el color que está
+puesto y deja de seguir a la carátula hasta que se vuelve a pulsar. El
+interruptor «Color de la carátula» de Ajustes hace lo mismo al apagarlo y, al
+encenderlo otra vez, retoma la carátula de la canción que está sonando. Los
+dos cambios se aplican al momento, sin reiniciar.
 
 Hay una regla que hay que respetar y está anotada en el CSS: **nada que derive
 de `--acento` o `--tinte` puede llevar `transition`**. El bucle de animación
@@ -301,7 +307,7 @@ src/main/         proceso principal
   m3u.js          leer y escribir listas
   letras.js       .lrc y etiquetas
   store.js        ajustes en JSON, con escritura atomica
-  taskbar.js      miniatura, progreso y distintivo
+  taskbar.js      botones de la miniatura y distintivo de estado
   bandeja.js      icono de la bandeja
   notificaciones.js el aviso al cambiar de cancion
   iconos.js       los iconos, dibujados
@@ -319,6 +325,7 @@ src/main/spotify/ y src/main/youtube/   lo propio de cada uno
   auth.js         OAuth PKCE y el servidor de retorno
   api.js          peticiones, reintentos y paginacion
   catalogo.js     traer listas, pistas y caratulas
+  credenciales.js el token cifrado del servicio
   titulos.js      (solo YouTube) partir "Artista - Tema"
 
 src/renderer/     la pagina
@@ -327,7 +334,11 @@ src/renderer/     la pagina
   js/shell.js     navegacion y vistas
   js/catalogo.js  la vista de Spotify y YouTube
   js/atajos.js    el teclado global
+  js/acciones.js  acciones compartidas por atajos y paleta
   js/letra.js     la letra sincronizada
+  js/paleta.js    color adaptativo de la caratula
+  js/visualizador.js barras u onda desde el analizador
+  js/temporizador.js apagado por minutos o al terminar la cancion
   ...
 test/             pruebas con el runner de Node
 ```
@@ -384,8 +395,10 @@ artistas, la cola con un reproductor simulado (punto de fundido, repetición y
 fin de cola), los atajos globales, el temporizador de apagado, el lector de
 `.lrc` con su `[offset:]` y su caché por pista, la biblioteca (soltar una
 carpeta y el filtro del reescaneo), lectura y escritura de `.m3u`, colecciones
-(favoritos, historial, listas) y el almacén JSON con su BOM y su escritura
-atómica. Lo que necesita ventana se sigue comprobando a mano.
+(favoritos, historial, listas), la paleta adaptativa (una portada tardía no
+pisa la canción actual; fijar y soltar el color congela y reanuda) y el
+almacén JSON con su BOM y su escritura atómica. Lo que necesita ventana se
+sigue comprobando a mano.
 
 Algunos ejemplos de lo que hizo falta medir en vez de suponer:
 
@@ -429,6 +442,11 @@ Algunos ejemplos de lo que hizo falta medir en vez de suponer:
   archivo con la letra ya leída: sin `olvidar()` sigue la versión vieja, y
   tras olvidarla aparece la nueva. Es el gancho que invalida la caché en cada
   reescaneo.
+- Que una carátula que tarda no pise el color de la canción actual se verificó
+  con portadas falsas resueltas a mano: la primera llega después de la
+  segunda y el acento tiene que seguir siendo el de la segunda. El mismo
+  montaje comprueba que apagar el color adaptativo congela el color vigente y
+  encenderlo retoma la carátula de la canción que suena, sin reiniciar.
 
 ---
 
