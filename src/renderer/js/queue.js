@@ -6,6 +6,10 @@
  * indices por detras: baraja la lista de verdad, asi que lo que se ve es lo
  * que suena. `original` guarda el orden sin barajar para poder deshacerlo.
  *
+ * Cada aparicion en la cola tiene su propia entrada, aunque varias
+ * apariciones apunten a la misma cancion (el mismo objeto): asi quitar,
+ * mover o deshacer el aleatorio siempre afecta a la aparicion concreta.
+ *
  * El motor no sabe nada de esto. La cola escucha sus avisos ('prefetch',
  * 'fadepoint', 'ended') y le va diciendo que pista toca.
  */
@@ -32,8 +36,8 @@ export class Queue {
     this._emit = emisor.emit.bind(emisor);
 
     this.player = player;
-    this.items = [];
-    this.original = [];
+    this._items = [];
+    this._original = [];
     this.index = -1;
     this.shuffle = false;
     this.repeat = 'off'; // 'off' | 'all' | 'one'
@@ -71,20 +75,30 @@ export class Queue {
 
   // --- Lectura --------------------------------------------------------------
 
+  /** Pistas en el orden real de la cola (sin las entradas internas). */
+  get items() {
+    return this._items.map((entrada) => entrada.track);
+  }
+
+  /** Pistas en el orden sin barajar. */
+  get original() {
+    return this._original.map((entrada) => entrada.track);
+  }
+
   get current() {
-    return this.items[this.index] ?? null;
+    return this._items[this.index]?.track ?? null;
   }
 
   get length() {
-    return this.items.length;
+    return this._items.length;
   }
 
   /** Que sonaria despues, sin tocar nada. */
   peekNext() {
-    if (!this.items.length) return null;
+    if (!this._items.length) return null;
     if (this.repeat === 'one') return this.current;
-    if (this.index + 1 < this.items.length) return this.items[this.index + 1];
-    if (this.repeat === 'all') return this.items[0];
+    if (this.index + 1 < this._items.length) return this._items[this.index + 1].track;
+    if (this.repeat === 'all') return this._items[0].track;
     return null;
   }
 
@@ -111,19 +125,20 @@ export class Queue {
       return false;
     }
 
-    this.original = [...lista];
-    this.items = [...lista];
+    const entradas = lista.map((track) => ({ track }));
+    this._original = [...entradas];
+    this._items = [...entradas];
 
     let inicio = 0;
-    if (opciones.startId) inicio = Math.max(0, this.items.findIndex((t) => t.id === opciones.startId));
-    else if (Number.isInteger(opciones.startIndex)) inicio = clamp(opciones.startIndex, 0, this.items.length - 1);
+    if (opciones.startId) inicio = Math.max(0, this._items.findIndex((e) => e.track.id === opciones.startId));
+    else if (Number.isInteger(opciones.startIndex)) inicio = clamp(opciones.startIndex, 0, this._items.length - 1);
 
     if (this.shuffle) {
       // La elegida se queda primera y el resto se baraja: pulsar una cancion
       // con el aleatorio puesto tiene que sonar esa, no otra cualquiera.
-      const elegida = this.items[inicio];
-      const resto = this.items.filter((_, i) => i !== inicio);
-      this.items = [elegida, ...barajar(resto)];
+      const elegida = this._items[inicio];
+      const resto = this._items.filter((_, i) => i !== inicio);
+      this._items = [elegida, ...barajar(resto)];
       inicio = 0;
     }
 
@@ -138,23 +153,23 @@ export class Queue {
   }
 
   async playAt(i) {
-    if (!Number.isInteger(i) || i < 0 || i >= this.items.length) return false;
+    if (!Number.isInteger(i) || i < 0 || i >= this._items.length) return false;
     this.index = i;
     this._emit('change', this.snapshot());
     return this._reproducirActual({ manual: true });
   }
 
   async playId(id) {
-    const i = this.items.findIndex((t) => t.id === id);
+    const i = this._items.findIndex((e) => e.track.id === id);
     return i >= 0 ? this.playAt(i) : false;
   }
 
   // --- Navegacion -----------------------------------------------------------
 
   async next() {
-    if (!this.items.length) return false;
+    if (!this._items.length) return false;
 
-    if (this.index + 1 < this.items.length) this.index++;
+    if (this.index + 1 < this._items.length) this.index++;
     else if (this.repeat !== 'off') this.index = 0;
     else return this._terminar();
 
@@ -163,7 +178,7 @@ export class Queue {
   }
 
   async prev() {
-    if (!this.items.length) return false;
+    if (!this._items.length) return false;
 
     // El gesto clasico: si ya lleva un rato sonando, "anterior" significa
     // "vuelve a empezar esta", no "salta a la de antes".
@@ -173,7 +188,7 @@ export class Queue {
     }
 
     if (this.index > 0) this.index--;
-    else if (this.repeat === 'all') this.index = this.items.length - 1;
+    else if (this.repeat === 'all') this.index = this._items.length - 1;
     else {
       this.player.seek(0);
       return true;
@@ -190,17 +205,17 @@ export class Queue {
     if (activo === this.shuffle) return this.shuffle;
     this.shuffle = activo;
 
-    const actual = this.current;
+    const actual = this._items[this.index] ?? null;
     if (activo) {
       // Solo se baraja lo que falta. Tocar lo ya reproducido haria que
       // "anterior" saltase a canciones que nunca sonaron.
-      const cabeza = this.items.slice(0, this.index + 1);
-      const cola = barajar(this.items.slice(this.index + 1));
-      this.items = [...cabeza, ...cola];
+      const cabeza = this._items.slice(0, this.index + 1);
+      const cola = barajar(this._items.slice(this.index + 1));
+      this._items = [...cabeza, ...cola];
     } else {
-      this.items = [...this.original];
+      this._items = [...this._original];
       if (actual) {
-        const i = this.items.findIndex((t) => t.id === actual.id);
+        const i = this._items.indexOf(actual);
         if (i >= 0) this.index = i;
       }
     }
@@ -230,36 +245,43 @@ export class Queue {
 
   /** Justo despues de la actual: "reproducir a continuacion". */
   addNext(tracks) {
-    const nuevos = normalizar(tracks);
+    const nuevos = normalizar(tracks).map((track) => ({ track }));
     if (!nuevos.length) return 0;
+    const actual = this._items[this.index] ?? null;
     const at = this.index + 1;
-    this.items.splice(at, 0, ...nuevos);
-    this.original.push(...nuevos);
+    this._items.splice(at, 0, ...nuevos);
+    if (actual) {
+      const enOriginal = this._original.indexOf(actual);
+      if (enOriginal >= 0) this._original.splice(enOriginal + 1, 0, ...nuevos);
+      else this._original.push(...nuevos);
+    } else {
+      this._original.push(...nuevos);
+    }
     if (this.index < 0) this.index = 0;
     this._emit('change', this.snapshot());
     return nuevos.length;
   }
 
   addLast(tracks) {
-    const nuevos = normalizar(tracks);
+    const nuevos = normalizar(tracks).map((track) => ({ track }));
     if (!nuevos.length) return 0;
-    this.items.push(...nuevos);
-    this.original.push(...nuevos);
+    this._items.push(...nuevos);
+    this._original.push(...nuevos);
     if (this.index < 0) this.index = 0;
     this._emit('change', this.snapshot());
     return nuevos.length;
   }
 
   removeAt(i) {
-    if (!Number.isInteger(i) || i < 0 || i >= this.items.length) return false;
-    const [fuera] = this.items.splice(i, 1);
-    const enOriginal = this.original.findIndex((t) => t.id === fuera.id);
-    if (enOriginal >= 0) this.original.splice(enOriginal, 1);
+    if (!Number.isInteger(i) || i < 0 || i >= this._items.length) return false;
+    const [fuera] = this._items.splice(i, 1);
+    const enOriginal = this._original.indexOf(fuera);
+    if (enOriginal >= 0) this._original.splice(enOriginal, 1);
 
     if (i < this.index) this.index--;
     else if (i === this.index) {
       // Se ha quitado la que sonaba: entra la que ocupa su hueco.
-      this.index = Math.min(this.index, this.items.length - 1);
+      this.index = Math.min(this.index, this._items.length - 1);
       if (this.index < 0) {
         this.clear();
         return true;
@@ -275,22 +297,23 @@ export class Queue {
     // sobre la primera posicion y borraba o movia la pista equivocada.
     if (!Number.isInteger(desde) || !Number.isInteger(hasta)) return false;
     if (desde === hasta) return false;
-    if (desde < 0 || desde >= this.items.length) return false;
-    const destino = clamp(hasta, 0, this.items.length - 1);
+    if (desde < 0 || desde >= this._items.length) return false;
+    const destino = clamp(hasta, 0, this._items.length - 1);
 
-    const actual = this.current;
-    const [pieza] = this.items.splice(desde, 1);
-    this.items.splice(destino, 0, pieza);
-    // El indice sigue a la pista que suena, no a su posicion vieja: arrastrar
-    // otra fila nunca debe cambiar lo que esta sonando.
-    if (actual) this.index = this.items.findIndex((t) => t.id === actual.id);
+    const actual = this._items[this.index] ?? null;
+    const [pieza] = this._items.splice(desde, 1);
+    this._items.splice(destino, 0, pieza);
+    // El indice sigue a la entrada que suena, no a su posicion vieja ni a la
+    // primera pista con el mismo id: arrastrar otra fila nunca debe cambiar
+    // lo que esta sonando.
+    if (actual) this.index = this._items.indexOf(actual);
     this._emit('change', this.snapshot());
     return true;
   }
 
   clear() {
-    this.items = [];
-    this.original = [];
+    this._items = [];
+    this._original = [];
     this.index = -1;
     this.player.stop();
     this._emit('change', this.snapshot());
@@ -317,14 +340,14 @@ export class Queue {
   }
 
   async _avanzarAuto({ porFundido = false } = {}) {
-    if (!this.items.length) return false;
+    if (!this._items.length) return false;
 
     if (this.repeat === 'one') {
       // Repetir una: vuelve a empezar sin mover el indice.
       return this._reproducirActual({ fundir: this.player.crossfade > 0 });
     }
 
-    if (this.index + 1 < this.items.length) this.index++;
+    if (this.index + 1 < this._items.length) this.index++;
     else if (this.repeat === 'all') this.index = 0;
     else {
       // `porFundido` llega un fundido ANTES del final de la pista, que es
@@ -373,4 +396,3 @@ function normalizar(tracks) {
   const lista = Array.isArray(tracks) ? tracks : [tracks];
   return lista.filter((t) => t?.url);
 }
-

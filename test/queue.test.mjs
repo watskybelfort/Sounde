@@ -108,3 +108,43 @@ test('un indice invalido no borra ni mueve la primera pista ni cambia la que sue
   assert.equal(queue.current.id, 'dos');
   assert.deepEqual(player.puestas, ['dos']);
 });
+
+test('las apariciones repetidas de la misma instancia se distinguen al quitar y mover', async () => {
+  const { queue } = montar();
+  const a = pista('a');
+  const b = pista('b');
+  const c = pista('c');
+  await queue.setContext([a, b, a, c], { startIndex: 0 });
+
+  // Quitar la segunda 'a' no debe borrar la primera del orden original.
+  queue.removeAt(2);
+  assert.deepEqual(queue.items.map((t) => t.id), ['a', 'b', 'c']);
+  assert.deepEqual(queue.original.map((t) => t.id), ['a', 'b', 'c']);
+
+  // Sonando la segunda 'a', mover otra fila no puede cambiar el indice a la
+  // primera 'a' (mismo objeto track, entrada distinta).
+  await queue.setContext([a, b, a, c], { startIndex: 2 });
+  queue.move(1, 0);
+  assert.deepEqual(queue.items.map((t) => t.id), ['b', 'a', 'a', 'c']);
+  assert.equal(queue.index, 2);
+  assert.equal(queue.current, a);
+});
+
+test('con la misma pista repetida, addNext y setShuffle respetan la ocurrencia actual', async () => {
+  const { queue } = montar();
+  const a = pista('a');
+  const b = pista('b');
+  const c = pista('c');
+  await queue.setContext([a, a, c], { startIndex: 1 });
+
+  queue.addNext([b]);
+  assert.deepEqual(queue.items.map((t) => t.id), ['a', 'a', 'b', 'c']);
+  assert.deepEqual(queue.original.map((t) => t.id), ['a', 'a', 'b', 'c']);
+  assert.equal(queue.index, 1);
+
+  queue.setShuffle(true);
+  queue.setShuffle(false);
+  assert.deepEqual(queue.items.map((t) => t.id), ['a', 'a', 'b', 'c']);
+  assert.equal(queue.index, 1);
+  assert.equal(queue.current, a);
+});
