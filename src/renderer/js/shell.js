@@ -774,6 +774,14 @@ export function initShell(motor, ajustes = {}, { favoritos, listas } = {}) {
         texto: 'El ajuste de carpetas esta danado. Vuelve a anadirlas con "Anadir carpeta".',
         aceptar: 'Entendido',
       });
+    } else if (res?.reason === 'ya-escaneando') {
+      // El escaneo de arranque tambien bloquea al manual. Antes este caso no
+      // decia nada y el boton parecia no responder.
+      await confirmar({
+        titulo: 'Ya se esta buscando musica',
+        texto: 'Espera a que termine el escaneo que ya esta en marcha.',
+        aceptar: 'Entendido',
+      });
     }
   }
 
@@ -880,7 +888,18 @@ export function initShell(motor, ajustes = {}, { favoritos, listas } = {}) {
     const rutas = window.sounde.library.pathsFromDrop(e.dataTransfer?.files ?? []);
     if (!rutas.length) return;
     const tracks = await window.sounde.library.addPaths(rutas);
-    if (tracks.length) queue.setContext(tracks, { startIndex: 0 });
+    if (!tracks.length) {
+      // Soltar un PDF o un .wma no hacia nada visible: ni sonaba, ni
+      // aparecia en la biblioteca, ni decia por que. El archivo no se toca,
+      // solo se explica que Sounde no lo entiende.
+      await confirmar({
+        titulo: 'No hay ninguna cancion que anadir',
+        texto: 'No he encontrado audio en lo que has soltado. Sounde reconoce MP3, FLAC, M4A, AAC, WAV, OGG, Opus y algun formato mas.',
+        aceptar: 'Entendido',
+      });
+      return;
+    }
+    queue.setContext(tracks, { startIndex: 0 });
     await refrescar();
   });
 

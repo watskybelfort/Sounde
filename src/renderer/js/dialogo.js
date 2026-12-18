@@ -19,19 +19,36 @@ export function pedirTexto({ titulo, etiqueta, valor = '', aceptar = 'Guardar', 
       'aria-label': etiqueta ?? titulo,
     });
 
+    const fallo = el('p', { class: 'dialogo__error', hidden: true });
+
+    const intentar = () => {
+      const texto = campo.value.trim();
+      if (!texto) {
+        // Antes el dialogo se cerraba y no pasaba nada, que se lee como si
+        // el boton no hubiera funcionado. Se queda abierto y dice por que.
+        fallo.textContent = 'Escribe un nombre antes de continuar.';
+        fallo.hidden = false;
+        campo.focus();
+        return false;
+      }
+      resolver(texto);
+      return true;
+    };
+
     const cerrar = montar({
       titulo,
-      cuerpo: [etiqueta ? el('label', { class: 'dialogo__etiqueta', texto: etiqueta }) : null, campo],
+      cuerpo: [etiqueta ? el('label', { class: 'dialogo__etiqueta', texto: etiqueta }) : null, campo, fallo],
       aceptar,
-      onAceptar: () => resolver(campo.value.trim() || null),
+      onAceptar: intentar,
       onCancelar: () => resolver(null),
     });
+
+    campo.addEventListener('input', () => { fallo.hidden = true; });
 
     campo.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter') return;
       e.preventDefault();
-      cerrar();
-      resolver(campo.value.trim() || null);
+      if (intentar()) cerrar();
     });
 
     campo.focus();
@@ -79,7 +96,12 @@ function montar({ titulo, cuerpo, aceptar, peligro, onAceptar, onCancelar }) {
       el('button', {
         class: `boton ${peligro ? 'boton--peligro' : 'boton--acento'}`,
         texto: aceptar,
-        onClick: () => { cerrar(); onAceptar?.(); },
+        onClick: () => {
+          // Un `onAceptar` que devuelve false rechaza el envio y deja el
+          // dialogo abierto para corregir lo que falta.
+          if (onAceptar?.() === false) return;
+          cerrar();
+        },
       }),
     ]),
   ]);

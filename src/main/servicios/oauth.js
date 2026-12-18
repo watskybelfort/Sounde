@@ -77,4 +77,29 @@ const escapar = (s) => String(s).replace(/[&<>"]/g, (c) => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]
 ));
 
-module.exports = { mensajeDeToken, mensajeDeRetorno, paginaDeRetorno };
+/**
+ * Revisa un Client ID pegado en Ajustes antes de guardarlo.
+ *
+ * Devuelve '' si se puede guardar (vacio incluido: borrar el campo es una
+ * accion valida) o el motivo por el que no. Sin esta comprobacion, pegar
+ * `"mi-id.apps.googleusercontent.com"` con las comillas del panel o la
+ * direccion de la pagina entera se guardaba tal cual, se cerraba la sesion
+ * anterior y el fallo solo aparecia al conectar, con un mensaje que hablaba
+ * de un Client ID que el usuario creia haber copiado bien.
+ */
+function motivoClientIdInvalido(valor) {
+  const texto = String(valor ?? '').trim();
+  if (!texto) return '';
+  if (/\s/.test(texto)) {
+    return 'El Client ID no puede tener espacios. Copialo entero, sin texto ni comillas alrededor.';
+  }
+  if (/["'<>]/.test(texto)) {
+    return 'Quita las comillas o los signos de alrededor: pega solo el Client ID.';
+  }
+  if (texto.includes('://')) {
+    return 'Pega solo el Client ID, no la direccion web del panel.';
+  }
+  return '';
+}
+
+module.exports = { mensajeDeToken, mensajeDeRetorno, paginaDeRetorno, motivoClientIdInvalido };

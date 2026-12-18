@@ -1,6 +1,7 @@
 'use strict';
 
 const emparejar = require('./emparejar');
+const { motivoClientIdInvalido } = require('./oauth');
 const protocols = require('../protocols');
 
 /**
@@ -68,7 +69,13 @@ function registrar({ id, nombre, auth, catalogo, cred, ayuda = {} }) {
 
     setClientId(valor) {
       const previo = cred.getClientId();
-      const nuevo = String(valor || '').trim();
+      const nuevo = String(valor ?? '').trim();
+      const error = motivoClientIdInvalido(nuevo);
+      // Un Client ID mal pegado no se guarda ni desconecta: guardarlo
+      // cerraria la sesion que funcionaba por un valor que ni siquiera se
+      // puede usar, y el usuario solo se enteraria cuando fallara la proxima
+      // conexion.
+      if (error) return { ...servicio.estado(), error };
       // Cambiar de aplicacion invalida la sesion: el token de refresco
       // pertenece al Client ID con el que se pidio, y con otro no lo canjea
       // nadie. Dejarlo puesto solo daria un error mas adelante, lejos de la

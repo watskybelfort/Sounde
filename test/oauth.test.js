@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { mensajeDeToken, mensajeDeRetorno } = require('../src/main/servicios/oauth');
+const { mensajeDeToken, mensajeDeRetorno, motivoClientIdInvalido } = require('../src/main/servicios/oauth');
 
 test('los codigos OAuth habituales se explican en espanol', () => {
   const invalido = mensajeDeToken(
@@ -39,4 +39,16 @@ test('los errores que llegan en la URL de retorno tambien se traducen', () => {
   assert.match(mensajeDeRetorno('invalid_request', 'Spotify'), /rechazado la peticion/);
   assert.match(mensajeDeRetorno('server_error', 'Google'), /no ha podido responder/);
   assert.equal(mensajeDeRetorno('otro_codigo', 'Spotify'), 'otro_codigo');
+});
+
+test('un Client ID mal pegado se detecta antes de guardarlo', () => {
+  // Vacio es valido: borrar el campo es la forma de quitar la aplicacion.
+  assert.equal(motivoClientIdInvalido(''), '');
+  assert.equal(motivoClientIdInvalido('   '), '');
+  assert.equal(motivoClientIdInvalido('123-abc.apps.googleusercontent.com'), '');
+  assert.equal(motivoClientIdInvalido('  d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6  '), '');
+
+  assert.match(motivoClientIdInvalido('Client ID: abc123'), /espacios/);
+  assert.match(motivoClientIdInvalido('"abc123.apps.googleusercontent.com"'), /comillas/);
+  assert.match(motivoClientIdInvalido('https://console.cloud.google.com/apis/credentials'), /direccion web/);
 });
