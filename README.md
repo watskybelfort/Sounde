@@ -318,14 +318,15 @@ src/main/         proceso principal
 src/main/servicios/ lo comun a los catalogos remotos
   index.js        la unica cara hacia el resto de la app
   emparejar.js    cruce con la biblioteca local
-  credenciales.js el token cifrado
+  oauth.js        traduce los errores de OAuth a mensajes entendibles
+  credenciales.js la fabrica del token cifrado (un archivo por servicio)
 
 src/main/spotify/ y src/main/youtube/   lo propio de cada uno
   index.js        se declara y se da de alta
   auth.js         OAuth PKCE y el servidor de retorno
   api.js          peticiones, reintentos y paginacion
   catalogo.js     traer listas, pistas y caratulas
-  credenciales.js el token cifrado del servicio
+  credenciales.js el archivo de credenciales de ese servicio
   titulos.js      (solo YouTube) partir "Artista - Tema"
 
 src/renderer/     la pagina
@@ -391,14 +392,16 @@ fallos de este repositorio los cazó una prueba y no una lectura.
 
 Hay una suite mínima con el runner que trae Node (`npm test`, sin dependencias
 ni Electron) sobre lo que se puede probar en frío: agrupación de álbumes y
-artistas, la cola con un reproductor simulado (punto de fundido, repetición y
-fin de cola), los atajos globales, el temporizador de apagado, el lector de
-`.lrc` con su `[offset:]` y su caché por pista, la biblioteca (soltar una
-carpeta y el filtro del reescaneo), lectura y escritura de `.m3u`, colecciones
-(favoritos, historial, listas), la paleta adaptativa (una portada tardía no
-pisa la canción actual; fijar y soltar el color congela y reanuda) y el
-almacén JSON con su BOM y su escritura atómica. Lo que necesita ventana se
-sigue comprobando a mano.
+artistas, la cola con un reproductor simulado (punto de fundido, repetición,
+fin de cola y apariciones repetidas de una misma pista), los atajos globales,
+el temporizador de apagado, el lector de `.lrc` con su `[offset:]` y su caché
+por pista, la biblioteca (soltar una carpeta y el filtro del reescaneo),
+lectura y escritura de `.m3u`, colecciones (favoritos, historial, listas), el
+emparejador con la biblioteca (acentos y coletillas de edición, artista y
+duración, orden original y faltantes), la traducción de errores de OAuth, la
+paleta adaptativa (una portada tardía no pisa la canción actual; fijar y
+soltar el color congela y reanuda) y el almacén JSON con su BOM y su escritura
+atómica. Lo que necesita ventana se sigue comprobando a mano.
 
 Algunos ejemplos de lo que hizo falta medir en vez de suponer:
 
