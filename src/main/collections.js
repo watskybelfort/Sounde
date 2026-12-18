@@ -42,14 +42,6 @@ class Collections {
     return this.favorites.has(id);
   }
 
-  setFavorite(id, valor) {
-    if (!id) return false;
-    if (valor) this.favorites.add(id);
-    else this.favorites.delete(id);
-    this.persist();
-    return !!valor;
-  }
-
   favoriteIds() {
     return [...this.favorites];
   }

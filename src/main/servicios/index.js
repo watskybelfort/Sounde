@@ -135,28 +135,20 @@ function registrar({ id, nombre, auth, catalogo, cred, ayuda = {} }) {
       const d = catalogo.todo();
       const idx = getIndice();
 
-      const salida = d.playlists.map((lista) => {
-        let encontradas = 0;
-        for (const t of lista.tracks) {
-          const pista = d.pistas[t];
-          if (pista && emparejar.emparejar(pista, idx)) encontradas++;
-        }
-        return conArte({
-          id: lista.id,
-          servicio: id,
-          name: lista.name,
-          description: lista.description,
-          owner: lista.owner,
-          propia: lista.propia,
-          uri: lista.uri,
-          art: lista.art,
-          total: lista.tracks.length,
-          descartadas: lista.descartadas ?? 0,
-          sinAcceso: !!lista.sinAcceso,
-          encontradas,
-          faltan: lista.tracks.length - encontradas,
-        });
-      });
+      const salida = d.playlists.map((lista) => conArte({
+        id: lista.id,
+        servicio: id,
+        name: lista.name,
+        description: lista.description,
+        owner: lista.owner,
+        propia: lista.propia,
+        uri: lista.uri,
+        art: lista.art,
+        total: lista.tracks.length,
+        descartadas: lista.descartadas ?? 0,
+        sinAcceso: !!lista.sinAcceso,
+        ...cuentaDe(lista.tracks, d.pistas, idx),
+      }));
 
       // "Lo guardado" solo se ofrece si el servicio lo tiene: en YouTube la
       // API no llega a los me gusta de YouTube Music, y una entrada siempre

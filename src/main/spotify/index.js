@@ -1,6 +1,7 @@
 'use strict';
 
 const servicios = require('../servicios');
+const auth = require('./auth');
 
 /**
  * Spotify.
@@ -12,7 +13,7 @@ const servicios = require('../servicios');
 module.exports = servicios.registrar({
   id: 'spotify',
   nombre: 'Spotify',
-  auth: require('./auth'),
+  auth,
   catalogo: require('./catalogo'),
   cred: require('./credenciales'),
   ayuda: {
@@ -21,7 +22,7 @@ module.exports = servicios.registrar({
     panelTexto: 'developer.spotify.com/dashboard',
     // Spotify compara la URI de retorno caracter a caracter y hay que darla
     // de alta, asi que la interfaz la enseña para copiarla.
-    redirectUri: require('./auth').REDIRECT_URI,
+    redirectUri: auth.REDIRECT_URI,
     pideSecreto: false,
     aviso: 'Desde febrero de 2026 la cuenta que registra la aplicacion necesita Spotify Premium.',
   },

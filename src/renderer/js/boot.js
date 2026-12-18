@@ -63,7 +63,7 @@ async function boot() {
   const acciones = crearAcciones({
     motor, shell, favoritos, cola, temporizador, ajustes: panelAjustes, raiz,
   });
-  const comandos = crearComandos({ acciones, shell, motor, favoritos, listas });
+  const comandos = crearComandos({ acciones, shell, motor, listas });
 
   // La paleta se anade al catalogo despues de crearla porque necesita el
   // propio catalogo para buscar: sin este orden se referencia a si misma.

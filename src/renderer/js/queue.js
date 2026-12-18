@@ -159,11 +159,6 @@ export class Queue {
     return this._reproducirActual({ manual: true });
   }
 
-  async playId(id) {
-    const i = this._items.findIndex((e) => e.track.id === id);
-    return i >= 0 ? this.playAt(i) : false;
-  }
-
   // --- Navegacion -----------------------------------------------------------
 
   async next() {

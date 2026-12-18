@@ -318,7 +318,7 @@ src/main/         proceso principal
 src/main/servicios/ lo comun a los catalogos remotos
   index.js        la unica cara hacia el resto de la app
   emparejar.js    cruce con la biblioteca local
-  oauth.js        traduce los errores de OAuth a mensajes entendibles
+  oauth.js        traduce errores de OAuth y pinta la pagina de retorno
   credenciales.js la fabrica del token cifrado (un archivo por servicio)
 
 src/main/spotify/ y src/main/youtube/   lo propio de cada uno
