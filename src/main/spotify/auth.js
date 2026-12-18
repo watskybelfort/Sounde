@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const { shell } = require('electron');
 
 const cred = require('./credenciales');
+const { mensajeDeToken, mensajeDeRetorno } = require('../servicios/oauth');
 
 /**
  * Autorizacion con Spotify por OAuth 2.0 + PKCE.
@@ -175,7 +176,7 @@ function escuchar(estado) {
     const code = url.searchParams.get('code');
 
     let fallo = null;
-    if (error) fallo = error === 'access_denied' ? 'Has cancelado la conexion.' : error;
+    if (error) fallo = mensajeDeRetorno(error, 'Spotify');
     else if (recibido !== estado) fallo = 'El estado no coincide: la respuesta no es de esta peticion.';
     else if (!code) fallo = 'Spotify no devolvio ningun codigo.';
 
@@ -310,7 +311,7 @@ async function canjear(cuerpo) {
   } catch { /* Spotify contesto algo que no es JSON */ }
 
   if (!res.ok) {
-    const err = new Error(datos?.error_description || datos?.error || `Spotify devolvio ${res.status}`);
+    const err = new Error(mensajeDeToken(datos, 'Spotify', res.status));
     err.codigo = datos?.error ?? null;
     err.status = res.status;
     throw err;

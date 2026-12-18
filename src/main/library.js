@@ -7,6 +7,7 @@ const crypto = require('node:crypto');
 
 const { AUDIO_EXTENSIONS } = require('./defaults');
 const protocols = require('./protocols');
+const { getParseFile } = require('./metadatos');
 
 const EXTS = new Set(AUDIO_EXTENSIONS);
 const LIBRARY_VERSION = 1;
@@ -14,19 +15,6 @@ const LIBRARY_VERSION = 1;
 // Cuantos archivos se parsean a la vez. Mas alto no acelera: el cuello es el
 // disco leyendo cabeceras, y pasado ~8 solo se acumulan lecturas en cola.
 const PARALELO = 8;
-
-/**
- * music-metadata v11 es solo ESM y el proceso principal es CommonJS, asi que
- * entra por import() dinamico. Se cachea porque la primera carga cuesta.
- */
-let _parseFile = null;
-async function getParseFile() {
-  if (!_parseFile) {
-    const mod = await import('music-metadata');
-    _parseFile = mod.parseFile;
-  }
-  return _parseFile;
-}
 
 class Library {
   constructor(store) {

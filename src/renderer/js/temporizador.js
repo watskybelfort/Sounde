@@ -71,7 +71,20 @@ export function crearTemporizador(motor) {
     // Se engancha a la cola y no al evento 'ended' del reproductor: con
     // fundido cruzado la siguiente ya ha empezado cuando la anterior termina,
     // y apagar entonces cortaria una cancion recien empezada.
-    quitarOyente = queue.on('track', () => apagar());
+    const soltarTrack = queue.on('track', () => apagar());
+    // Si la que sonaba era la ultima de la cola, no entra ninguna siguiente:
+    // la cola se cierra y el temporizador debe apagarse en vez de quedarse
+    // puesto esperando una pista que no va a llegar.
+    const soltarFin = queue.on('end', () => {
+      if (modo !== 'pista') return;
+      limpiar();
+      modo = 'off';
+      avisar();
+    });
+    quitarOyente = () => {
+      soltarTrack();
+      soltarFin();
+    };
     avisar();
     return modo;
   }

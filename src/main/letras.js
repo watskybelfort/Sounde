@@ -3,6 +3,8 @@
 const fsp = require('node:fs/promises');
 const path = require('node:path');
 
+const { getParseFile } = require('./metadatos');
+
 /**
  * Letras.
  *
@@ -23,15 +25,6 @@ const path = require('node:path');
 /** Lo ya buscado, por id de pista. Guarda tambien los "no hay". */
 const cache = new Map();
 const MAX_CACHE = 200;
-
-let _parseFile = null;
-async function getParseFile() {
-  if (!_parseFile) {
-    const mod = await import('music-metadata');
-    _parseFile = mod.parseFile;
-  }
-  return _parseFile;
-}
 
 /**
  * Devuelve { sincronizada, lineas: [{ t, texto }], fuente } o null.

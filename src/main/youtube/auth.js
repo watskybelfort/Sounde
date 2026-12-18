@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const { shell } = require('electron');
 
 const cred = require('./credenciales');
+const { mensajeDeToken, mensajeDeRetorno } = require('../servicios/oauth');
 
 /**
  * Autorizacion con Google por OAuth 2.0 + PKCE.
@@ -144,7 +145,7 @@ function escuchar(estado) {
     }
 
     let fallo = null;
-    if (error) fallo = error === 'access_denied' ? 'Has cancelado la conexion.' : error;
+    if (error) fallo = mensajeDeRetorno(error, 'Google');
     else if (recibido !== estado) fallo = 'El estado no coincide: la respuesta no es de esta peticion.';
     else if (!code) fallo = 'Google no devolvio ningun codigo.';
 
@@ -260,7 +261,7 @@ async function canjear(cuerpo) {
   } catch { /* Google contesto algo que no es JSON */ }
 
   if (!res.ok) {
-    const err = new Error(datos?.error_description || datos?.error || `Google devolvio ${res.status}`);
+    const err = new Error(mensajeDeToken(datos, 'Google', res.status));
     err.codigo = datos?.error ?? null;
     err.status = res.status;
     throw err;

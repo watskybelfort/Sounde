@@ -192,6 +192,14 @@ function engancharPaleta(motor, ajustes) {
   });
 
   motor.player.on('trackchange', ({ track }) => paleta.aplicar(track));
+  window.sounde.settings.onChange((patch) => {
+    if (patch.adaptiveColor === undefined) return;
+    const activo = !!patch.adaptiveColor;
+    if (activo === paleta.adaptativo) return;
+    if (activo) paleta.soltar(motor.player.track);
+    else paleta.fijar();
+    pintar();
+  });
   pintar();
   paleta.aplicar(motor.player.track);
   return paleta;
