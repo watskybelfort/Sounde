@@ -49,4 +49,57 @@ function mensajeDeRetorno(error, proveedor) {
   return bruto;
 }
 
-module.exports = { mensajeDeToken, mensajeDeRetorno };
+/**
+ * La pestana que ve el usuario al volver del navegador.
+ *
+ * Antes estaba copiada en los dos auth.js; cualquier cambio en el texto o en
+ * el escapado habia que hacerlo dos veces.
+ */
+function paginaDeRetorno(fallo) {
+  const titulo = fallo ? 'No se pudo conectar' : 'Cuenta conectada';
+  const texto = fallo
+    ? escapar(fallo)
+    : 'Ya puedes cerrar esta pestaña y volver a Sounde.';
+  return `<!doctype html><html lang="es"><meta charset="utf-8">
+<title>Sounde</title>
+<style>
+  body { margin:0; display:grid; place-items:center; min-height:100vh;
+         background:#0E1116; color:#E8EAF0;
+         font:16px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; }
+  main { text-align:center; padding:2rem; }
+  h1 { font-size:1.5rem; font-weight:600; margin:0 0 .5rem; }
+  p { margin:0; color:#9AA3B2; }
+</style>
+<main><h1>${titulo}</h1><p>${texto}</p></main>`;
+}
+
+const escapar = (s) => String(s).replace(/[&<>"]/g, (c) => (
+  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]
+));
+
+/**
+ * Revisa un Client ID pegado en Ajustes antes de guardarlo.
+ *
+ * Devuelve '' si se puede guardar (vacio incluido: borrar el campo es una
+ * accion valida) o el motivo por el que no. Sin esta comprobacion, pegar
+ * `"mi-id.apps.googleusercontent.com"` con las comillas del panel o la
+ * direccion de la pagina entera se guardaba tal cual, se cerraba la sesion
+ * anterior y el fallo solo aparecia al conectar, con un mensaje que hablaba
+ * de un Client ID que el usuario creia haber copiado bien.
+ */
+function motivoClientIdInvalido(valor) {
+  const texto = String(valor ?? '').trim();
+  if (!texto) return '';
+  if (/\s/.test(texto)) {
+    return 'El Client ID no puede tener espacios. Copialo entero, sin texto ni comillas alrededor.';
+  }
+  if (/["'<>]/.test(texto)) {
+    return 'Quita las comillas o los signos de alrededor: pega solo el Client ID.';
+  }
+  if (texto.includes('://')) {
+    return 'Pega solo el Client ID, no la direccion web del panel.';
+  }
+  return '';
+}
+
+module.exports = { mensajeDeToken, mensajeDeRetorno, paginaDeRetorno, motivoClientIdInvalido };

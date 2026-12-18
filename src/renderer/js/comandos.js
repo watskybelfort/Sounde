@@ -16,7 +16,7 @@ import { el, glifo, formatoTiempo } from './dom.js';
 /** Cuantos resultados se pintan. Mas no caben y solo cuestan tiempo. */
 const MAX = 40;
 
-export function crearComandos({ acciones, shell, motor, favoritos, listas }) {
+export function crearComandos({ acciones, shell, motor, listas }) {
   let capa = null;
   let campo = null;
   let listado = null;

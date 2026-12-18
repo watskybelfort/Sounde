@@ -8,8 +8,9 @@ const { JsonStore } = require('./store');
 const { DEFAULT_SETTINGS, AUDIO_EXTENSIONS } = require('./defaults');
 const { createMainWindow, setMiniPlayer } = require('./window');
 const { registerIpc, paraCliente } = require('./ipc');
-const { registerSchemes, registerHandlers } = require('./protocols');
+const servicios = require('./servicios');
 const protocols = require('./protocols');
+const { registerSchemes, registerHandlers } = protocols;
 const { Library } = require('./library');
 const { Collections } = require('./collections');
 const taskbar = require('./taskbar');
@@ -291,7 +292,7 @@ async function escaneoInicial() {
     console.error('[main] el escaneo inicial fallo:', err.message);
   }
   for (const track of library.all()) protocols.allowFile(track.path);
-  require('./servicios').olvidarIndice();
+  servicios.olvidarIndice();
   enviar('library:changed', { total: library.size() });
 }
 
@@ -305,6 +306,6 @@ async function abrirArchivos(files) {
   // soltarla en la ventana, asi que hay que avisar de que cambio. Sin esto
   // sonaba pero no salia en la lista hasta reiniciar la app: parecia que
   // abrirla con Sounde ya puesto "no habia hecho nada".
-  require('./servicios').olvidarIndice();
+  servicios.olvidarIndice();
   mainWindow.webContents.send('library:changed', { total: library.size() });
 }

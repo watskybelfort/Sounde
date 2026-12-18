@@ -1,6 +1,7 @@
 'use strict';
 
 const path = require('node:path');
+const fsp = require('node:fs/promises');
 const { ipcMain, dialog, shell, app } = require('electron');
 
 const { applyBackdrop, setMiniPlayer } = require('./window');
@@ -445,7 +446,7 @@ function registerIpc(ctx) {
        * con `-a` desde una linea de comandos se encuentra la primera
        * entrada invalida sin ver por que.
        */
-      await require('node:fs/promises').writeFile(
+      await fsp.writeFile(
         filePath,
         formato.bom ? `﻿${texto}` : texto,
         'utf8',
@@ -629,7 +630,6 @@ function paraCliente(track) {
 
 /** Si sueltan una carpeta, hay que entrar a buscar el audio de dentro. */
 async function expandir(rutas) {
-  const fsp = require('node:fs/promises');
   const salida = [];
   const exts = new Set(AUDIO_EXTENSIONS);
 

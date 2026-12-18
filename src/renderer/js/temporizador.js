@@ -13,6 +13,7 @@
  */
 
 import { crearEmisor } from './emitter.js';
+import { formatoTiempo } from './dom.js';
 
 /** Lo que dura el fundido final, en segundos. */
 const FUNDIDO = 8;
@@ -113,10 +114,5 @@ export function crearTemporizador(motor) {
 
 /** '00:42' o '1:05:00'. Como el reloj del transporte, en cuenta atras. */
 export function formatoCuenta(ms) {
-  const total = Math.max(0, Math.ceil(ms / 1000));
-  const s = total % 60;
-  const m = Math.floor(total / 60) % 60;
-  const h = Math.floor(total / 3600);
-  const dos = (n) => String(n).padStart(2, '0');
-  return h > 0 ? `${h}:${dos(m)}:${dos(s)}` : `${m}:${dos(s)}`;
+  return formatoTiempo(Math.max(0, Math.ceil(ms / 1000)));
 }

@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const { shell } = require('electron');
 
 const cred = require('./credenciales');
-const { mensajeDeToken, mensajeDeRetorno } = require('../servicios/oauth');
+const { mensajeDeToken, mensajeDeRetorno, paginaDeRetorno } = require('../servicios/oauth');
 
 /**
  * Autorizacion con Spotify por OAuth 2.0 + PKCE.
@@ -189,7 +189,7 @@ function escuchar(estado) {
     // El cierre va en la respuesta a `end`, no justo detras: cortando antes
     // de que el cuerpo salga, el usuario ve una pestaña en blanco en vez de
     // la pagina que le dice que ya puede volver.
-    res.end(pagina(fallo), () => {
+    res.end(paginaDeRetorno(fallo), () => {
       cerrar();
       if (fallo) rechazarCodigo(new Error(fallo));
       else resolverCodigo(code);
@@ -328,29 +328,6 @@ class SinCuenta extends Error {
     this.sinCuenta = true;
   }
 }
-
-/** La pestaña que ve el usuario al volver del navegador. */
-function pagina(fallo) {
-  const titulo = fallo ? 'No se pudo conectar' : 'Cuenta conectada';
-  const texto = fallo
-    ? escapar(fallo)
-    : 'Ya puedes cerrar esta pestaña y volver a Sounde.';
-  return `<!doctype html><html lang="es"><meta charset="utf-8">
-<title>Sounde</title>
-<style>
-  body { margin:0; display:grid; place-items:center; min-height:100vh;
-         background:#0E1116; color:#E8EAF0;
-         font:16px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; }
-  main { text-align:center; padding:2rem; }
-  h1 { font-size:1.5rem; font-weight:600; margin:0 0 .5rem; }
-  p { margin:0; color:#9AA3B2; }
-</style>
-<main><h1>${titulo}</h1><p>${texto}</p></main>`;
-}
-
-const escapar = (s) => String(s).replace(/[&<>"]/g, (c) => (
-  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]
-));
 
 module.exports = {
   conectar,

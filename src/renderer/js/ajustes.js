@@ -537,7 +537,18 @@ export function crearAjustes({ motor, ajustes, shell }) {
     }
 
     campoId.addEventListener('change', async () => {
-      est = await window.sounde.servicios.setClientId(id, campoId.value);
+      const res = await window.sounde.servicios.setClientId(id, campoId.value);
+      // El servicio rechaza un Client ID mal pegado sin guardarlo ni cerrar
+      // la sesion anterior. Se explica en la misma linea del panel y se
+      // devuelve el campo a lo que hay guardado, en vez de dejar al usuario
+      // creyendo que su valor se acepto.
+      if (res?.error) {
+        campoId.value = res.clientId ?? '';
+        decir(res.error, true);
+        return;
+      }
+      est = res;
+      decir('');
       pintarEstado();
       pintarAcciones();
     });

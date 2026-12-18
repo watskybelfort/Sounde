@@ -37,10 +37,6 @@ class Library {
     return this.tracks.get(id) ?? null;
   }
 
-  byPath(file) {
-    return this.tracks.get(idDe(file)) ?? null;
-  }
-
   size() {
     return this.tracks.size;
   }

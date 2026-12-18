@@ -166,7 +166,6 @@ function crearCredenciales({ archivo, etiqueta }) {
   const setPerfil = (perfil) => abrir().set('perfil', perfil ?? null);
   const getPerfil = () => abrir().get('perfil', null);
   const setScopes = (scopes) => abrir().set('scopes', String(scopes || ''));
-  const getScopes = () => String(abrir().get('scopes', '') || '');
   const hayCuenta = () => !!leerRefresh();
 
   /** Desconectar: se va todo menos lo que identifica a la aplicacion. */
@@ -190,7 +189,6 @@ function crearCredenciales({ archivo, etiqueta }) {
     setPerfil,
     getPerfil,
     setScopes,
-    getScopes,
     hayCuenta,
     desconectar,
   };
